@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Min dag">
+<meta name="theme-color" content="#0a3d86">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Min dag</title>
+<meta name="claude:search" content="En enkel dagsoversigt til iPad med stort ur, medicin med Taget-knapper, dagens opgaver, dagens plan og ugen, mærkedage, dagens billede og ring-knapper. Bløde pastelkort på varm grå baggrund med store knapper og mørk tekst. En kodebeskyttet planlægningsdel bruges til at oprette gentagne opgaver, alarmer, aftaler og billeder.">
+<style>
+/* Blødt, roligt design: varm grå baggrund, pastelkort, mørk tekst (kontrast >= 7:1), store trykflader */
+:root{--bg:#f1f0ec;--surface:#fbfaf8;--white:#fff;--ink:#1c1c1a;--muted:#3d3b37;--sand:#dfd6c1;--sage:#cfdcc4;--dove:#c9d5e3;--rose:#ecdbd3;--cream:#fbfaf8;
+  --dark:#1f1f1d;--ok:#3d6a49;--okbg:#dfe9d8;--soft:#5c3f00;--softbg:#f5e6c3;--row:rgba(255,255,255,.62);--r:36px;
+  --blue:#1f1f1d;--green:#3d6a49;--red:#8a2a20;--amber:#6e4c00}
+body.night{--bg:#151513;--surface:#22211e;--white:#2b2a27;--ink:#f2f0ea;--muted:#c9c5bb;--sand:#2f2b23;--sage:#243027;--dove:#222a33;--rose:#33292a;--cream:#28261f;
+  --dark:#f2f0ea;--okbg:#22382a;--soft:#f0c870;--softbg:#3a3020;--row:rgba(255,255,255,.07)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Poppins",ui-rounded,"SF Pro Rounded",-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{font-size:22px;line-height:1.35;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .6s}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ibub{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--row);flex:none}
+.ibub .ic{width:26px;height:26px}
+
+/* ---------- Forside ---------- */
+.grid{display:grid;gap:20px;padding:24px;padding-top:max(24px,env(safe-area-inset-top));padding-bottom:20px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-areas:"clock clock photo" "wx wx photo" "med todo plan" "msg todo days" "people people people"}
+@media (orientation:portrait){#wPhoto{min-height:440px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"clock clock" "wx wx" "photo photo" "med med" "todo plan" "days msg" "people people"}}
+@media (max-width:700px){.grid{grid-template-columns:1fr;grid-template-areas:"clock" "wx" "photo" "med" "todo" "plan" "days" "msg" "people"}}
+.w{background:var(--surface);border-radius:var(--r);padding:26px 28px;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.03),0 8px 24px rgba(0,0,0,.04)}
+.w h2{margin:0 0 18px;font-size:26px;font-weight:500;display:flex;align-items:center;gap:12px;flex-wrap:wrap;letter-spacing:-.2px}
+.w h2 small{margin-left:auto;font-size:19px;color:var(--muted);font-weight:500}
+.empty{color:var(--muted);font-size:22px;margin:6px 0}
+
+#wClock{grid-area:clock;background:var(--surface);display:flex;align-items:center;justify-content:center;padding:28px 34px}
+#wClock .main{flex:1;text-align:center}
+.greet{font-size:30px;font-weight:500;color:var(--muted)}
+.time{font-size:clamp(96px,12vw,176px);font-weight:500;line-height:1;letter-spacing:-4px;font-variant-numeric:tabular-nums;margin:8px 0 10px}
+.date{font-size:clamp(32px,3.6vw,44px);font-weight:600}
+.part{font-size:27px;margin-top:4px;color:var(--muted)}
+.nownext{display:inline-block;margin-top:18px;background:var(--sand);border-radius:999px;padding:12px 26px;font-size:26px;font-weight:600}
+
+#wPhoto{grid-area:photo;padding:0;overflow:hidden;position:relative;min-height:300px;background:var(--rose)}
+#wPhoto button{all:unset;display:block;width:100%;height:100%;cursor:pointer}
+#wPhoto img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
+#wPhoto .cap{position:absolute;left:14px;right:14px;bottom:14px;padding:12px 18px;background:rgba(248,247,243,.92);color:#1d1d1b;border-radius:22px;font-size:22px;font-weight:600}
+#wPhoto .tag{position:absolute;top:14px;left:14px;background:rgba(248,247,243,.92);color:#1d1d1b;border-radius:999px;padding:6px 16px;font-size:18px;font-weight:600}
+#wPhoto .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:24px;font-size:22px}
+
+#wWx{grid-area:wx;background:var(--surface);padding:20px 28px}
+.wxrow{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.wxrow .wxbody{flex:1 1 300px;min-width:0}
+.wxrow .wxsay{margin-top:0}
+.wxtop{display:flex;align-items:center;gap:18px}
+.wxtop .ic{width:72px;height:72px;stroke-width:1.3;flex:none}
+.wxdeg{font-size:64px;font-weight:500;line-height:1;letter-spacing:-2px}
+.wxsay{font-size:25px;font-weight:500;margin-top:14px}
+.wxadv{display:inline-block;background:var(--dove);border-radius:999px;padding:10px 20px;font-size:21px;font-weight:500}
+.wxmeta{font-size:18px;color:var(--muted);margin-top:10px}
+#wMed{grid-area:med;background:var(--sage)}#wTodo{grid-area:todo;background:var(--sand)}#wPlan{grid-area:plan;background:var(--dove)}#wDays{grid-area:days;background:var(--rose)}#wMsg{grid-area:msg}#wPeople{grid-area:people}#wMsg,#wPeople{background:var(--surface)}
+.task{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:var(--row);border:0;border-radius:24px;padding:14px 18px;margin:0 0 10px;min-height:84px;font-size:24px}
+.task .box{flex:none;width:52px;height:52px;border:3px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:700;color:transparent}
+.task .ico{font-size:28px;flex:none}
+.task .txt{flex:1;min-width:0}
+.task .ttl{font-weight:500;display:block;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.task .ttl .ico{font-size:24px;margin-right:6px}
+.task .when{font-size:21px;color:var(--muted);display:block}
+.task.done{background:var(--okbg)}
+.task.done .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.task.done .ttl{text-decoration:line-through;text-decoration-thickness:2px;color:var(--muted)}
+.task.late{background:var(--softbg)}
+.task.late .when{color:var(--soft);font-weight:600}
+.med{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;background:var(--row);border-radius:24px;padding:14px 14px 14px 18px;margin-bottom:10px;min-height:84px}
+.med .mi{font-size:30px;flex:none}.med .mt{flex:1 1 170px;min-width:0;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}.med .mt b{display:block;font-size:24px;font-weight:500}
+.med .mt span{font-size:21px;color:var(--muted)}
+.med button{flex:0 0 auto;margin-left:auto;min-width:150px;min-height:64px;padding:0 22px;border:0;border-radius:999px;background:var(--dark);color:var(--bg);font-size:22px;font-weight:600}
+.med.done{background:var(--okbg)}.med.done button{background:transparent;color:var(--ink);border:2px solid var(--ink);font-size:19px;min-width:0}
+.med.late{background:var(--softbg)}.med.late .mt span{color:var(--soft);font-weight:600}
+.praise{background:var(--okbg);border-radius:24px;padding:16px 20px;font-weight:600;margin-bottom:10px}
+
+.appt{background:var(--row);border-radius:24px;padding:14px 18px;margin-bottom:10px}
+.appt .at{font-size:20px;font-weight:600;color:var(--muted)}
+.appt .an{font-size:26px;font-weight:500}
+.appt .aw{font-size:21px;color:var(--muted)}
+.appt.past{opacity:.55}
+.appt.next{background:var(--white);box-shadow:0 2px 0 rgba(0,0,0,.04)}
+.nexttag{display:inline-block;background:var(--dark);color:var(--bg);font-size:16px;border-radius:999px;padding:3px 12px;margin-left:8px;vertical-align:2px;font-weight:600}
+.soon{margin-top:6px}.soonday{display:flex;flex-direction:column;padding:10px 4px;border-top:1.5px solid rgba(0,0,0,.08);font-size:20px}.soonday b{font-weight:600}.soonday span{color:var(--muted)}
+body.night .soonday{border-top-color:rgba(255,255,255,.12)}
+.tomorrow{font-size:20px;color:var(--muted);padding:6px 4px}
+.bigbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:72px;border:0;border-radius:999px;background:var(--dark);color:var(--bg);font-weight:600;font-size:23px;margin-top:12px}
+
+.ev{display:flex;gap:14px;align-items:center;padding:12px 14px;margin-bottom:8px;border-radius:22px;background:var(--row)}
+.ev .ei{font-size:30px;flex:none}
+.ev .en{font-weight:600}
+.ev .ew{font-size:21px;color:var(--muted)}
+.ev.today{background:var(--white)}
+.evcall{flex:none;display:flex;align-items:center;gap:6px;text-decoration:none;background:var(--dark);color:var(--bg);border-radius:999px;padding:12px 18px;font-weight:600;font-size:19px}
+.msgtext{font-size:26px;font-weight:500;white-space:pre-wrap}
+.msgmeta{font-size:18px;color:var(--muted);margin-top:10px}
+
+.people{display:flex;gap:16px;flex-wrap:wrap}
+.person{flex:1 1 210px;max-width:320px;border-radius:28px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;padding:10px}
+.person .pp{height:170px;border-radius:22px;background:var(--cream) center/cover no-repeat;display:grid;place-items:center;color:var(--muted)}
+.person .pp .ic{width:64px;height:64px;stroke-width:1.3}
+.person .pn{font-size:26px;font-weight:600;padding:10px 8px 0}
+.person .pr{font-size:19px;color:var(--muted);padding:0 8px 10px}
+.person .pa{display:flex;gap:8px}
+.person .pa a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--bg);background:var(--dark);border-radius:999px;min-height:60px;font-weight:600;font-size:20px}
+.person .pa a.ft{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+
+.planbtn{position:static;margin:0 24px 0 auto;background:var(--surface);color:var(--muted);border:0;border-radius:999px;padding:12px 20px;font-size:18px;display:flex;gap:8px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+
+/* ---------- Overlays ---------- */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(40,38,34,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:24px}
+.sheet{background:#f8f7f3;color:#1d1d1b;border-radius:36px;width:min(980px,100%);max-height:100%;overflow:auto;padding:32px}
+.sheet h1{margin:0 0 18px;font-size:36px;font-weight:600;display:flex;align-items:center;gap:12px}
+.closebtn{display:block;width:100%;min-height:80px;margin-top:20px;border:0;border-radius:999px;background:#1f1f1d;color:#fff;font-size:26px;font-weight:600}
+.weekgrid{display:grid;gap:10px}
+.wday{background:#fff;border-radius:24px;padding:14px 20px}
+.wday.today{background:#e4dbc6}
+.wday h3{margin:0 0 6px;font-size:26px;font-weight:600}
+.wday h3 span{font-weight:400;color:#4b4943}
+.wday .it{font-size:24px;padding:3px 0}
+.wday .it b{display:inline-block;min-width:80px;font-weight:600}
+.wday .none{color:#4b4943;font-size:20px}
+
+#ovStart{z-index:90;background:#ecebe6;-webkit-backdrop-filter:none;backdrop-filter:none}
+#ovStart .sheet{text-align:center;padding:56px 34px;max-width:640px;background:#e4dbc6}
+#ovStart .go{font-size:32px;font-weight:600;border:0;border-radius:999px;background:#1f1f1d;color:#fff;padding:28px 56px;margin-top:24px}
+
+#ovAlarm{z-index:80}
+#ovAlarm .sheet{background:#f5ead2;text-align:center;max-width:820px;padding:40px}
+#ovAlarm .aico{font-size:100px;line-height:1.1}
+#ovAlarm .aclock{font-size:30px;font-weight:500;color:#4b4943}
+#ovAlarm .atitle{font-size:54px;font-weight:600;margin:12px 0 28px;line-height:1.12}
+#ovAlarm .adone{display:block;width:100%;min-height:110px;border:0;border-radius:999px;background:#3d6a49;color:#fff;font-size:40px;font-weight:600}
+#ovAlarm .asnooze{display:block;width:100%;min-height:80px;border:2px solid #1d1d1b;border-radius:999px;background:transparent;font-size:24px;font-weight:600;margin-top:14px}
+
+#ovShow{background:#151513;padding:0;flex-direction:column;-webkit-backdrop-filter:none;backdrop-filter:none}
+#ovShow img{max-width:calc(100% - 40px);max-height:calc(100% - 170px);object-fit:contain;border-radius:24px}
+#ovShow .scap{color:#f2f0ea;font-size:28px;font-weight:500;text-align:center;padding:12px 20px;min-height:52px}
+#ovShow .sbar{display:flex;gap:12px;padding:10px 20px 24px;width:100%;max-width:900px}
+#ovShow .sbar button{flex:1;min-height:76px;border:0;border-radius:999px;font-size:24px;font-weight:600;background:#2b2a27;color:#f2f0ea}
+#ovShow .sbar .sclose{background:#f2f0ea;color:#1d1d1b}
+
+#ovPin input{font-size:40px;width:100%;text-align:center;letter-spacing:10px;border:2px solid #cfccc3;background:#fff;border-radius:22px;padding:14px}
+.pinerr{color:#8a2a20;font-weight:600;min-height:30px;margin-top:8px}
+.row2{display:flex;gap:12px;margin-top:14px}
+.row2 button{flex:1;min-height:70px;border-radius:999px;border:2px solid #1d1d1b;font-size:22px;font-weight:600;background:transparent}
+.row2 button.primary{background:#1f1f1d;color:#fff;border-color:#1f1f1d}
+
+/* ---------- Planlægning (mor/støtteperson) ---------- */
+#planner{position:fixed;inset:0;z-index:40;overflow:auto;background:#ecebe6;color:#1d1d1b;font-size:19px;-webkit-user-select:text;user-select:text}
+.ptop{position:sticky;top:0;z-index:2;background:rgba(236,235,230,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;padding:14px 22px;padding-top:max(14px,env(safe-area-inset-top));gap:10px;flex-wrap:wrap}
+.ptop h1{margin:0;font-size:28px;font-weight:600}
+.ptop button{background:#1f1f1d;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:600}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;padding:6px 22px 0}
+.tabs button{border:0;background:#f8f7f3;border-radius:999px;padding:11px 18px;font-weight:600;font-size:17px;color:#4b4943}
+.tabs button.on{background:#1f1f1d;color:#fff}
+#pbody{padding:12px 22px 60px;max-width:1100px}
+#pbody h2{font-size:22px;font-weight:600;margin:26px 0 10px}
+.pform{background:#f8f7f3;border-radius:28px;padding:22px}
+.pform .row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;align-items:flex-end}
+.pform label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:16px;flex:1 1 180px;color:#4b4943}
+.pform label.sm{flex:0 0 90px}
+.pform label.chk{flex-direction:row;align-items:center;gap:10px;flex:0 0 auto;font-size:18px;color:#1d1d1b;font-weight:500}
+.pform input,.pform select,.pform textarea{font:inherit;font-size:19px;padding:12px 14px;border:2px solid #d6d3ca;border-radius:16px;background:#fff;color:#1d1d1b;width:100%}
+.pform input:focus,.pform select:focus,.pform textarea:focus{outline:none;border-color:#1f1f1d}
+.pform input[type=checkbox]{width:26px;height:26px;accent-color:#3d6a49}
+.pform textarea{min-height:120px}
+.pform button,.plist button,.pbtn{font-size:17px;font-weight:600;border-radius:999px;padding:11px 20px;border:2px solid #1d1d1b;background:transparent;color:#1d1d1b}
+.pform button.primary,.pbtn.primary{background:#1f1f1d;color:#fff;border-color:#1f1f1d}
+.pform:not([data-repeat=once]) .when-once{display:none}
+.pform:not([data-repeat=days]) .when-days{display:none}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{background:#f8f7f3;border-radius:20px;padding:12px 16px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.plist li .grow{flex:1;min-width:200px}
+.plist li .meta,.meta{color:#4b4943;font-size:16px}
+.plist li.ok{background:#dfe9d8}
+.plist li.miss{background:#f5e6c3}
+.plist img{width:90px;height:68px;object-fit:cover;border-radius:14px}
+.plist input{font:inherit;font-size:17px;padding:9px 12px;border:2px solid #d6d3ca;border-radius:14px}
+.pform .plist li{background:#fff}
+.hint{background:#f8f7f3;border-radius:20px;padding:14px 18px;font-size:17px;margin:12px 0;color:#4b4943}
+.banner{background:#f5e6c3;border-radius:20px;padding:14px 18px;font-size:18px;font-weight:500;margin:12px 0}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#1f1f1d;color:#fff;padding:14px 26px;border-radius:999px;font-weight:600;z-index:99;font-size:19px}
+.praisepop{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:#d4e0c9;color:#1d1d1b;padding:30px 56px;border-radius:999px;font-size:44px;font-weight:600;z-index:95;box-shadow:0 20px 60px rgba(0,0,0,.18);pointer-events:none;animation:pop .25s ease-out}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.92);opacity:0}}
+@media (prefers-reduced-motion:reduce){.praisepop{animation:none}}
+@media (orientation:landscape) and (min-width:701px){#wClock{padding:18px 28px}.greet{font-size:24px}.time{font-size:clamp(90px,10vw,132px);margin:2px 0 6px}.date{font-size:34px}.part{font-size:23px}.nownext{margin-top:12px;padding:9px 22px;font-size:23px}
+ #wWx{padding:14px 24px}.wxtop .ic{width:54px;height:54px}.wxdeg{font-size:48px}.wxsay{font-size:22px}.wxmeta{font-size:17px;margin-top:4px}.wxadv{font-size:19px;padding:8px 16px}#wPhoto{min-height:0}}
+</style>
+</head>
+<body>
+
+<main id="home" class="grid">
+  <section class="w" id="wClock"></section>
+  <section class="w" id="wPhoto"></section>
+  <section class="w" id="wWx"></section>
+  <section class="w" id="wMed"></section>
+  <section class="w" id="wTodo"></section>
+  <section class="w" id="wPlan"></section>
+  <section class="w" id="wDays"></section>
+  <section class="w" id="wMsg"></section>
+  <section class="w" id="wPeople"></section>
+</main>
+<div style="display:flex;padding:0 0 max(24px,env(safe-area-inset-bottom))"><button class="planbtn" data-act="askPin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> Planlæg</button></div>
+
+<!-- Startskærm: et tryk låser lyd og tale op på iPad -->
+<div class="ov" id="ovStart" data-act="start"><div class="sheet">
+  <div style="color:#1d1d1b"><svg class="ic" style="width:96px;height:96px;stroke-width:1.3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+  <h1 id="startGreet">Goddag</h1>
+  <button class="go" data-act="start">Tryk her for at begynde</button>
+</div></div>
+
+<div class="ov" id="ovAlarm" hidden><div class="sheet" id="alarmBody"></div></div>
+<div class="ov" id="ovShow" hidden>
+  <div class="scap" id="showTop"></div>
+  <img id="showImg" alt="">
+  <div class="scap" id="showCap"></div>
+  <div class="sbar"><button data-act="showPrev">◀ Forrige</button><button class="sclose" data-act="closeOv">◀ Tilbage</button><button data-act="showNext">Næste ▶</button></div>
+</div>
+<div class="ov" id="ovSheet" hidden><div class="sheet" id="sheetBody"></div></div>
+<div class="ov" id="ovPin" hidden><div class="sheet" style="max-width:520px">
+  <h1>Planlægning</h1>
+  <p>Skriv koden for at planlægge og rette.</p>
+  <input id="pinInput" type="password" inputmode="numeric" autocomplete="off">
+  <div class="pinerr" id="pinErr"></div>
+  <div class="row2"><button data-act="closeOv">Annuller</button><button class="primary" data-act="checkPin">Åbn</button></div>
+</div></div>
+
+<div id="planner" hidden>
+  <div class="ptop"><h1>Planlægning</h1><button data-act="closePlanner">◀ Tilbage til forsiden</button></div>
+  <nav class="tabs" id="ptabs"></nav>
+  <div id="pbody"></div>
+</div>
+
+<script>
+'use strict';
+/* ================= Hjælpere ================= */
+const DAYS=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+const ISO_SHORT=['Man','Tir','Ons','Tor','Fre','Lør','Søn'];
+const MONTHS=['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const isoDow=d=>(d.getDay()+6)%7+1; // 1=mandag … 7=søndag
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const fmtDate=d=>`${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const fmtShort=d=>`${DAYS[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
+const byTime=(a,b)=>(a.time||'99').localeCompare(b.time||'99');
+function nextIsoDow(from,w){return addDays(from,(w-isoDow(from)+7)%7)}
+function dayLabel(i,d){return i===0?'I dag':i===1?'I morgen':cap(DAYS[d.getDay()])}
+
+const IP={pill:'<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ gift:'<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6-1 6-1.5S14 5 12 9"/>',
+ heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',phone:'<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z"/>',
+ video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ cloudsun:'<path d="M8 4.5v1M3.5 9h1M4.8 5.8l.7.7M11.2 5.8l-.7.7"/><path d="M5.5 11a3 3 0 0 1 5.3-2.3"/><path d="M8 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 8 20z"/>',
+ cloud:'<path d="M7 19h10a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 7 19z"/>',
+ rain:'<path d="M7 15h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 7 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+ snow:'<path d="M7 14h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 7 14z"/><path d="M8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01" stroke-width="2.6"/>',
+ fog:'<path d="M4 9h16M3 13h18M5 17h14"/>',
+ storm:'<path d="M7 14h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 7 14z"/><path d="M12 15l-2 4h3l-2 4"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',camera:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>'};
+const ic=(n,bub)=>{const s=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IP[n]}</svg>`;return bub?`<span class="ibub">${s}</span>`:s};
+
+/* ================= Data ================= */
+const STORE_KEY='mindag-v1';
+let memStore=null;
+function defaults(){
+  const t=new Date();
+  const md=d=>`${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  return {
+    v:1,
+    settings:{name:'Far',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'København',lat:55.6761,lon:12.5683},
+    tasks:[
+      {id:uid(),ex:1,icon:'💊',title:'Tag morgenmedicin',time:'08:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
+      {id:uid(),ex:1,icon:'🍞',title:'Spis morgenmad',time:'08:30',repeat:'daily',days:[],date:'',alarm:false},
+      {id:uid(),ex:1,icon:'🚶',title:'Gå en tur',time:'11:00',repeat:'daily',days:[],date:'',alarm:false},
+      {id:uid(),ex:1,icon:'💧',title:'Drik et stort glas vand',time:'14:00',repeat:'daily',days:[],date:'',alarm:false},
+      {id:uid(),ex:1,icon:'🗑️',title:'Stil skraldespanden ud til vejen',time:'18:00',repeat:'days',days:[3],date:'',alarm:true},
+      {id:uid(),ex:1,icon:'💊',title:'Tag aftenmedicin',time:'20:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
+      {id:uid(),ex:1,icon:'🔌',title:'Sæt telefonen til opladning',time:'21:30',repeat:'daily',days:[],date:'',alarm:false}
+    ],
+    appts:[
+      {id:uid(),ex:1,title:'Kaffe med Emil',date:dkey(t),time:'15:00',where:'Hjemme',note:'',repeat:'none'},
+      {id:uid(),ex:1,title:'Lægen',date:dkey(addDays(t,2)),time:'10:30',where:'Lægehuset',note:'Husk det gule sundhedskort',repeat:'none'},
+      {id:uid(),ex:1,title:'Svømning',date:dkey(nextIsoDow(t,2)),time:'09:00',where:'Svømmehallen',note:'Husk badetøj og håndklæde',repeat:'weekly'}
+    ],
+    special:[
+      {id:uid(),ex:1,name:'Eksempel: Barnebarnet Ida',date:'2015-'+md(addDays(t,4)),type:'birthday',showAge:true},
+      {id:uid(),ex:1,name:'Eksempel: Bryllupsdag',date:'1985-'+md(addDays(t,12)),type:'other',showAge:true}
+    ],
+    people:[
+      {id:uid(),name:'Mor',relation:'Din kone',phone:'',facetime:'',photo:''},
+      {id:uid(),name:'Emil',relation:'Din søn',phone:'',facetime:'',photo:''},
+      {id:uid(),name:'Oskar',relation:'',phone:'',facetime:'',photo:''}
+    ],
+    photos:[], // {id,caption}
+    message:{text:'Godmorgen! Jeg er hjemme igen klokken 16. Kærlig hilsen Mor',at:Date.now(),ex:1},
+    done:{},  // dkey -> {taskId: tidsstempel}
+    fired:{}, // dkey -> {taskId:1}
+    snooze:{} // taskId -> tidsstempel
+  };
+}
+function load(){
+  let raw=null;try{raw=localStorage.getItem(STORE_KEY)}catch(e){raw=memStore}
+  if(raw){try{const d=JSON.parse(raw);return Object.assign(defaults(),d,{settings:Object.assign(defaults().settings,d.settings||{})})}catch(e){}}
+  return defaults();
+}
+let S=load();
+function save(){
+  const k=dkey(addDays(new Date(),-14));
+  for(const o of [S.done,S.fired]) for(const d in o) if(d<k) delete o[d];
+  const raw=JSON.stringify(S);
+  try{localStorage.setItem(STORE_KEY,raw)}catch(e){memStore=raw}
+}
+
+/* Billeder gemmes i IndexedDB (der er for lidt plads i localStorage) */
+const memPhotos={};let dbp=null;
+function db(){if(!dbp)dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('mindag-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function pPut(id,data){try{const d=await db();await new Promise((res,rej)=>{const tx=d.transaction('p','readwrite');tx.objectStore('p').put(data,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){memPhotos[id]=data}}
+async function pGet(id){if(!id)return null;if(memPhotos[id])return memPhotos[id];try{const d=await db();return await new Promise((res,rej)=>{const r=d.transaction('p').objectStore('p').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>rej(r.error)})}catch(e){return null}}
+async function pDel(id){delete memPhotos[id];try{const d=await db();await new Promise(res=>{const tx=d.transaction('p','readwrite');tx.objectStore('p').delete(id);tx.oncomplete=res;tx.onerror=res})}catch(e){}}
+function resizeImage(file,max=1600){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.82))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Billedet kunne ikke læses'))};img.src=url})}
+
+/* ================= Regler for dage ================= */
+function tasksFor(d){const k=dkey(d),w=isoDow(d);return S.tasks.filter(t=>t.repeat==='daily'||(t.repeat==='weekdays'&&w<=5)||(t.repeat==='days'&&(t.days||[]).includes(w))||(t.repeat==='once'&&t.date===k)).sort(byTime)}
+function apptsFor(d){const k=dkey(d),w=isoDow(d);return S.appts.filter(a=>a.repeat==='weekly'?(k>=a.date&&isoDow(fromKey(a.date))===w&&!(a.skip||[]).includes(k)):a.date===k).sort(byTime)}
+function nextWeekly(a){let d=fromKey(a.date);const t=new Date();if(d<addDays(t,0))d=nextIsoDow(t,isoDow(d));while((a.skip||[]).includes(dkey(d)))d=addDays(d,7);return d}
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
+const holCache={};
+function holidays(y){
+  if(holCache[y])return holCache[y];
+  const e=easter(y),may1=new Date(y,4,1),sun1=addDays(may1,(7-may1.getDay())%7),xmas=new Date(y,11,25),adv4=addDays(xmas,-(xmas.getDay()||7));
+  const H=[[new Date(y,0,1),'Nytårsdag','🎆'],[addDays(e,-49),'Fastelavn','🎭'],[addDays(e,-7),'Palmesøndag','🌿'],[addDays(e,-3),'Skærtorsdag','⛪'],[addDays(e,-2),'Langfredag','⛪'],[e,'Påskedag','🐣'],[addDays(e,1),'2. påskedag','🐣'],[addDays(e,39),'Kristi himmelfartsdag','⛪'],[addDays(e,49),'Pinsedag','⛪'],[addDays(e,50),'2. pinsedag','⛪'],[addDays(sun1,7),'Mors dag','💐'],[new Date(y,5,5),'Grundlovsdag og fars dag','🇩🇰'],[new Date(y,5,23),'Sankthansaften','🔥'],[new Date(y,11,24),'Juleaften','🎄'],[new Date(y,11,25),'Juledag','🎄'],[new Date(y,11,26),'2. juledag','🎄'],[new Date(y,11,31),'Nytårsaften','🎆']];
+  [4,3,2,1].forEach((n,i)=>H.push([addDays(adv4,-7*i),`${n}. søndag i advent`,'🕯️']));
+  return holCache[y]=H.map(([d,name,icon])=>({key:dkey(d),name,icon,type:'holiday'}));
+}
+function eventsOn(d){
+  const k=dkey(d),md=k.slice(5),out=holidays(d.getFullYear()).filter(h=>h.key===k).map(h=>({...h,text:h.name}));
+  for(const s of S.special){
+    if(!s.date)continue;const smd=s.date.slice(5),leap=new Date(d.getFullYear(),1,29).getMonth()===1;
+    if(smd!==md&&!(smd==='02-29'&&!leap&&md==='02-28'))continue;
+    const yrs=d.getFullYear()-Number(s.date.slice(0,4));
+    let text=s.type==='birthday'?`${s.name} har fødselsdag`:s.name;
+    if(s.showAge&&yrs>0)text+=s.type==='birthday'?` og fylder ${yrs} år`:` (${yrs} år)`;
+    out.push({icon:s.type==='birthday'?'🎂':'⭐',text,type:s.type,name:s.name});
+  }
+  return out;
+}
+function upcoming(days=30){const t=new Date(),r=[];for(let i=0;i<=days;i++){const d=addDays(t,i);for(const e of eventsOn(d))r.push({...e,i,d})}return r}
+
+/* ================= Forside ================= */
+function whenWords(time,base){ // "Om 40 minutter", "Om 2 timer", "I aften kl. 19"
+  const n=base||new Date(),[hh,mm]=time.split(':').map(Number),t=new Date(n.getFullYear(),n.getMonth(),n.getDate(),hh,mm),d=Math.round((t-n)/60000);
+    if(d<=0)return 'Nu';if(d<60)return `Om ${d} ${d===1?'minut':'minutter'}`;
+  if(d<180){const h=Math.floor(d/60),r=d%60;return `Om ${h} ${h===1?'time':'timer'}${r>=10?` og ${r} min.`:''}`}
+  const kl2='Kl. '+hh+(mm?'.'+pad(mm):'');return kl2+' '+({'morgen':'om morgenen','formiddag':'i formiddag','middag':'ved middagstid','eftermiddag':'i eftermiddag','aften':'i aften','nat':'i nat'})[partOfDay(hh)];
+}
+function partOfDay(h){return h<5?'nat':h<10?'morgen':h<12?'formiddag':h<13?'middag':h<18?'eftermiddag':h<23?'aften':'nat'}
+function greeting(h){return h<5?'Godnat':h<10?'Godmorgen':h<18?'Goddag':'Godaften'}
+let lastMinute='';
+function renderClock(){
+  const n=new Date(),h=n.getHours();
+  document.body.classList.toggle('night',!!S.settings.night&&(h>=22||h<6));
+  const el=$('#wClock .main');
+  if(!el){renderClockShell()}
+  $('#cTime').textContent=hm(n);
+  const m=dkey(n)+hm(n);
+  if(m===lastMinute)return;
+  lastMinute=m;
+  $('#cGreet').textContent=`${greeting(h)}, ${S.settings.name}`;
+  $('#cDate').textContent=`${cap(DAYS[n.getDay()])} ${fmtDate(n)}`;
+  $('#cPart').textContent=`Det er ${DAYS[n.getDay()]} ${partOfDay(h)}`;
+  renderNext();
+}
+function renderNext(){
+  const el=$('#cNext');if(!el)return;const n=new Date(),now=hm(n),D=S.done[dkey(n)]||{};
+  const items=[...apptsFor(n).filter(a=>a.time&&a.time>=now).map(a=>({time:a.time,text:a.title})),
+    ...tasksFor(n).filter(t=>t.time&&t.time>=now&&!D[t.id]).map(t=>({time:t.time,text:t.title}))].sort(byTime);
+  const x=items[0];el.hidden=!x;if(x)el.textContent=`${whenWords(x.time)}: ${x.text}`;
+}
+function renderClockShell(){
+  $('#wClock').innerHTML=`<div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div>`;
+  lastMinute='';
+}
+
+let dayPhotoId=null;
+async function renderPhoto(){
+  const el=$('#wPhoto');const P=S.photos;
+  if(!P.length){el.innerHTML=`<div class="ph"><div><span class="ibub" style="width:84px;height:84px">${ic('camera')}</span><p>Her kommer dagens billede.</p><small>Tilføj familiebilleder under Planlæg → Billeder</small></div></div>`;return}
+  const n=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).getTime()/864e5);
+  const p=P[n%P.length];
+  if(dayPhotoId===p.id&&el.querySelector('img'))return;
+  dayPhotoId=p.id;
+  const src=await pGet(p.id);
+  el.innerHTML=`<button data-act="openShow" aria-label="Se alle billeder">${src?`<img src="${src}" alt="">`:''}<span class="tag">Dagens billede</span>${p.caption?`<div class="cap">${esc(p.caption)}</div>`:''}</button>`;
+}
+
+const PRAISE=['Godt gået!','Flot klaret!','Sådan!','Godt husket!','Det var godt!'];
+function praise(){const el=document.createElement('div');el.className='praisepop';el.textContent='🌟 '+PRAISE[Math.floor(Math.random()*PRAISE.length)];document.body.appendChild(el);setTimeout(()=>el.remove(),2200);
+  if(actx){try{const t0=actx.currentTime;[523,784].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.25,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.4);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+.42)})}catch(e){}}}
+function renderMed(){
+  const n=new Date(),k=dkey(n),now=hm(n),M=tasksFor(n).filter(t=>t.med),D=S.done[k]||{};
+  const el=$('#wMed');if(!M.length){el.innerHTML=`<h2>${ic('pill',1)} Medicin i dag</h2><p class="empty">Ingen medicin i dag.</p>`;return}
+  let h=`<h2>${ic('pill',1)} Medicin i dag <small>${M.filter(t=>D[t.id]).length} af ${M.length} taget</small></h2>`;
+  for(const t of M){
+    const done=!!D[t.id],late=!done&&t.time&&t.time<now;
+    const when=done?`Taget kl. ${hm(new Date(D[t.id]))}`:late?`Planlagt kl. ${t.time}`:t.time?whenWords(t.time):'I dag';
+    h+=`<div class="med ${done?'done':''} ${late?'late':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">✓ Taget</button>`}</div>`;
+  }
+  el.innerHTML=h;
+}
+function renderTodo(){
+  renderMed();
+  const n=new Date(),k=dkey(n),now=hm(n),T=tasksFor(n).filter(t=>!t.med),D=S.done[k]||{};
+  const c=T.filter(t=>D[t.id]).length;
+  let h=`<h2>${ic('check',1)} Husk i dag <small>${c} af ${T.length} klaret</small></h2>`;
+  if(T.length&&c===T.length)h+=`<div class="praise">🌟 Godt klaret! Alt er gjort i dag.</div>`;
+  if(!T.length)h+='<p class="empty">Ingen opgaver i dag.</p>';
+  for(const t of T){
+    const done=!!D[t.id],late=!done&&t.time&&t.time<now;
+    const when=done?`Klaret kl. ${hm(new Date(D[t.id]))}${Date.now()-D[t.id]<3*60000?' · tryk igen for at fortryde':''}`:t.time?(late?`Planlagt kl. ${t.time}`:whenWords(t.time)):'I løbet af dagen';
+    h+=`<button class="task ${done?'done':''} ${late?'late':''}" data-act="toggle" data-id="${t.id}"><span class="box">✓</span><span class="txt"><span class="ttl">${t.icon?`<span class="ico">${esc(t.icon)}</span>`:''}${esc(t.title)}</span><span class="when">${when}${t.alarm&&!done?' 🔔':''}</span></span></button>`;
+  }
+  $('#wTodo').innerHTML=h;
+}
+function renderPlan(){
+  const n=new Date(),now=hm(n),A=apptsFor(n);
+  let h=`<h2>${ic('cal',1)} Dagens plan</h2>`,nextDone=false;
+  if(!A.length)h+='<p class="empty">Ingen aftaler i dag. En rolig dag.</p>';
+  for(const a of A){
+    const past=a.time&&a.time<now&&hm(new Date(n.getTime()-60*60000))>a.time;
+    const isNext=!past&&!nextDone&&!!a.time;if(isNext)nextDone=true;
+    h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
+  }
+  let soon='';
+  for(let i=1;i<=3;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
+    const items=[...A2.map(a=>`${a.time?esc(a.time)+' ':''}${esc(a.title)}`),...E2.map(e=>esc(e.text))];
+    soon+=`<div class="soonday"><b>${dayLabel(i,d)}</b><span>${items.length?items.join(' · '):'Ingen aftaler'}</span></div>`}
+  h+=`<div class="soon">${soon}</div>`;
+  h+=`<button class="bigbtn" data-act="openWeek">Se hele ugen ${ic('arrow')}</button>`;
+  $('#wPlan').innerHTML=h;
+}
+function renderDays(){
+  const U=upcoming(30).slice(0,5);
+  let h=`<h2>${ic('gift',1)} Mærkedage</h2>`;
+  if(!U.length)h+='<p class="empty">Ingen mærkedage den næste måned.</p>';
+  for(const e of U){
+    const w=e.i===0?'I dag':e.i===1?'I morgen':`Om ${e.i} dage · ${fmtShort(e.d)}`;
+    const who=e.type==='birthday'&&e.name?S.people.find(p=>p.phone&&e.name.toLowerCase().includes(p.name.toLowerCase())):null,tel=who?who.phone.replace(/[^\d+]/g,''):'';
+    h+=`<div class="ev ${e.i===0?'today':''}"><span class="ei">${e.icon}</span><div style="flex:1"><div class="en">${esc(e.text)}</div><div class="ew">${w}</div></div>${tel&&e.i<=1?`<a class="evcall" href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}</div>`;
+  }
+  $('#wDays').innerHTML=h;
+}
+/* Vejret: Open-Meteo, gratis og uden konto. Sidste svar gemmes, så der vises noget uden net. */
+const WXC=c=>c===0?['sun','klart vejr og sol']:c<=2?['cloudsun','let skyet']:c===3?['cloud','overskyet']:c<=48?['fog','tåget']:c<=57?['rain','støvregn']:c<=67?['rain','regn']:c<=77?['snow','sne']:c<=82?['rain','regnbyger']:c<=86?['snow','snebyger']:['storm','torden'];
+let wxBusy=false;
+async function fetchWeather(force){
+  if(!S.settings.weather||wxBusy)return;
+  if(!force&&S.wx&&Date.now()-S.wx.at<30*60000)return;
+  wxBusy=true;
+  try{const st=S.settings;const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&wind_speed_unit=ms&timezone=Europe%2FCopenhagen&forecast_days=2`);
+    if(!r.ok)throw 0;const j=await r.json();S.wx={at:Date.now(),city:st.city,data:j};save();
+  }catch(e){}
+  wxBusy=false;renderWeather();
+}
+function renderWeather(){
+  const el=$('#wWx');if(!el)return;el.hidden=!S.settings.weather;if(el.hidden)return;
+  const w=S.wx;
+  if(!w||!w.data||!w.data.current||w.city!==S.settings.city){el.innerHTML=`<div class="wxrow"><div class="wxtop">${ic('cloudsun')}</div><div class="wxbody"><div class="wxsay">Vejret i ${esc(S.settings.city)}</div><p class="empty">Vejret kommer, når iPaden er på internettet.</p></div></div>`;return}
+  const c=w.data.current,d=w.data.daily||{},today=dkey(new Date()),di=Math.max(0,(d.time||[]).indexOf(today));
+  const t=Math.round(c.temperature_2m),[icn,txt]=WXC(c.weather_code),mx=d.temperature_2m_max?.[di],mn=d.temperature_2m_min?.[di],rain=d.precipitation_probability_max?.[di]??0,wind=c.wind_speed_10m||0;
+  const deg=n=>`${n} ${Math.abs(n)===1?'grad':'grader'}`;
+  const wear=mx==null?'':mx<=2?'Tag vinterjakke, hue og handsker på':mx<9?'Tag en varm jakke på':mx<16?'Tag en jakke med':'Let tøj er fint i dag';
+  const umb=rain>=50||/regn|byger|støv|torden/.test(txt);
+  const adv=wear?wear+(umb?' og tag paraply med.':'.'):'';
+  const age=Date.now()-w.at,old=age>3*3600000;
+  el.innerHTML=`<div class="wxrow"><div class="wxtop">${ic(icn)}<div class="wxdeg">${t}°</div></div><div class="wxbody">
+   <div class="wxsay">${cap(deg(t))} og ${txt} i ${esc(S.settings.city)}${wind>=10?'. Det blæser meget':''}.</div>
+   ${mx!=null?`<div class="wxmeta">I dag mellem ${Math.round(mn)} og ${Math.round(mx)} grader${rain?`, ${rain}% risiko for nedbør`:''}.${old?` Opdateret ${hm(new Date(w.at))}.`:''}</div>`:''}</div>
+   ${adv?`<div class="wxadv">${adv}</div>`:''}</div>`;
+}
+function renderMsg(){
+  const m=S.message;
+  if(!m.text){$('#wMsg').innerHTML=`<h2>Besked</h2><p class="empty">Ingen besked i dag.</p>`;return}
+  const d=new Date(m.at);
+  $('#wMsg').innerHTML=`<h2>${ic('heart',1)} Besked</h2><div class="msgtext">${esc(m.text)}</div><div class="msgmeta">Skrevet ${fmtShort(d)} kl. ${hm(d)}</div>`;
+}
+async function renderPeople(){
+  const P=S.people;
+  if(!P.length){$('#wPeople').innerHTML='<h2>Hvem er hvem</h2><p class="empty">Tilføj familie og venner under ⚙︎ Planlæg.</p>';return}
+  let h=`<h2>${ic('phone',1)} Ring til</h2><div class="people">`;
+  for(const p of P){
+    const tel=(p.phone||'').replace(/[^\d+]/g,''),ft=(p.facetime||p.phone||'').replace(/\s/g,'');
+    h+=`<div class="person"><div class="pp" data-photo="${esc(p.photo||'')}">${p.photo?'':ic('user')}</div><div class="pn">${esc(p.name)}</div><div class="pr">${esc(p.relation)}</div><div class="pa">${tel?`<a href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}${ft?`<a class="ft" href="facetime:${esc(ft)}">${ic('video')} FaceTime</a>`:''}</div></div>`;
+  }
+  $('#wPeople').innerHTML=h+'</div>';
+  for(const el of document.querySelectorAll('#wPeople .pp[data-photo]')){const id=el.dataset.photo;if(id){const src=await pGet(id);if(src)el.style.backgroundImage=`url("${src}")`;else el.innerHTML=ic('user')}}
+}
+let lastDay='';
+function renderAll(){
+  lastDay=dkey(new Date());
+  renderClockShell();renderClock();renderPhoto();renderTodo();renderPlan();renderDays();renderMsg();renderPeople();renderWeather();
+}
+
+/* ================= Overlays til far ================= */
+function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).hidden=false}
+function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])$(id).hidden=true;clearInterval(showTimer)}
+let ovTimer=null;function autoClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(closeOv,ms)}
+function sheet(html){$('#sheetBody').innerHTML=html+'<button class="closebtn" data-act="closeOv">◀ Tilbage</button>';showOv('#ovSheet');$('#sheetBody').scrollTop=0;autoClose(90000)}
+function morningCheck(){
+  const n=new Date(),k=dkey(n);if(n.getHours()<6||n.getHours()>=12||S.morningShown===k||!$('#ovStart').hidden||alarmTask||!$('#planner').hidden)return;
+  S.morningShown=k;save();
+  const A=apptsFor(n),M=tasksFor(n).filter(t=>t.med),E=eventsOn(n);
+  let h=`<h1>${ic('sun')} Godmorgen, ${esc(S.settings.name)}</h1><p style="font-size:30px;margin:0 0 18px">I dag er det <b>${DAYS[n.getDay()]} den ${fmtDate(n)}</b>.</p>`;
+  if(E.length)h+=`<div class="wday today"><h3>I dag</h3>${E.map(e=>`<div class="it">${e.icon} <strong>${esc(e.text)}</strong></div>`).join('')}</div>`;
+  h+=`<div class="wday" style="margin-top:10px"><h3>Det skal du i dag</h3>${A.length?A.map(a=>`<div class="it"><b>${a.time?esc(a.time):''}</b> ${esc(a.title)}${a.where?' · '+esc(a.where):''}</div>`).join(''):'<div class="none">Ingen aftaler. En rolig dag.</div>'}</div>`;
+  if(M.length)h+=`<div class="wday" style="margin-top:10px"><h3>Husk din medicin</h3>${M.map(t=>`<div class="it"><b>${t.time?esc(t.time):''}</b> ${esc(t.title)}</div>`).join('')}</div>`;
+  if(S.message.text)h+=`<div class="wday" style="margin-top:10px"><h3>Besked</h3><div class="it">${esc(S.message.text)}</div></div>`;
+  sheet(h);
+  say(`Godmorgen. I dag er det ${DAYS[n.getDay()]} den ${n.getDate()}. ${MONTHS[n.getMonth()]}. ${A.length?'I dag skal du: '+A.map(a=>a.title+(a.time?' klokken '+Number(a.time.slice(0,2)):'')).join(', ')+'.':'Der er ingen aftaler i dag.'}`);
+}
+function openWeek(){
+  const t=new Date();let h=`<h1>${ic('cal')} Ugen der kommer</h1><div class="weekgrid">`;
+  for(let i=0;i<7;i++){
+    const d=addDays(t,i),A=apptsFor(d),E=eventsOn(d),X=tasksFor(d).filter(x=>x.repeat!=='daily');
+    h+=`<div class="wday ${i===0?'today':''}"><h3>${dayLabel(i,d)} <span>${i<2?DAYS[d.getDay()]+' ':''}${d.getDate()}. ${MONTHS[d.getMonth()]}</span></h3>`;
+    for(const e of E)h+=`<div class="it">${e.icon} <strong>${esc(e.text)}</strong></div>`;
+    for(const a of A)h+=`<div class="it"><b>${a.time?esc(a.time):''}</b> ${esc(a.title)}${a.where?` · ${esc(a.where)}`:''}</div>`;
+    for(const x of X)h+=`<div class="it"><b>${x.time?esc(x.time):''}</b> ${esc(x.icon||'')} ${esc(x.title)}</div>`;
+    if(!A.length&&!E.length&&!X.length)h+='<div class="none">Ingen aftaler</div>';
+    h+='</div>';
+  }
+  sheet(h+'</div>');
+}
+let showIdx=0,showTimer=null;
+async function openShow(){
+  if(!S.photos.length)return;
+  const n=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).getTime()/864e5);
+  showIdx=n%S.photos.length;showOv('#ovShow');autoClose(5*60000);await showAt(0);
+  clearInterval(showTimer);showTimer=setInterval(()=>showAt(1),10000);
+}
+async function showAt(step){
+  const L=S.photos.length;if(!L)return;showIdx=(showIdx+step+L)%L;const p=S.photos[showIdx];
+  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').textContent=p.caption||'';$('#showTop').textContent=`Billede ${showIdx+1} af ${L}`;
+}
+
+/* ================= Alarm, lyd og tale ================= */
+let actx=null,alarmTask=null,alarmLoop=null,alarmStarted=0;
+function unlockAudio(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function chime(){if(!actx)return;try{actx.resume();const t0=actx.currentTime;[660,880,660,880,990].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.38;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.6,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.35);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+.37)})}catch(e){}}
+function say(txt){if(!S.settings.speak||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='da-DK';u.rate=.85;const v=speechSynthesis.getVoices().find(v=>(v.lang||'').toLowerCase().startsWith('da'));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function showAlarm(t){
+  alarmTask=t;const n=new Date();
+  $('#alarmBody').innerHTML=`<div class="aico">${esc(t.icon||'🔔')}</div><div class="aclock">Klokken er ${hm(n)}</div><div class="atitle">${esc(t.title)}</div><button class="adone" data-act="alarmDone">✓ Klaret</button>${(S.snoozeN||{})[dkey(n)+t.id]>=2?'':'<button class="asnooze" data-act="alarmSnooze">Om lidt (10 minutter)</button>'}`;
+  $('#ovAlarm').hidden=false;alarmStarted=Date.now();
+  const mm=n.getMinutes(),speak=()=>say(`Klokken er ${n.getHours()}${mm?(mm<10?' nul ':' ')+mm:''}. ${S.settings.name==='Far'?'':S.settings.name+', '}det er tid til: ${t.title}.`);
+  chime();setTimeout(speak,2200);
+  // Gentag efter 10 og 20 minutter, hvis ingen trykker. Efter 30 minutter lukker den stille; opgaven står som ikke klaret.
+  clearInterval(alarmLoop);const again=new Set([10,20]);
+  alarmLoop=setInterval(()=>{const m=Math.floor((Date.now()-alarmStarted)/60000);if(again.has(m)){again.delete(m);chime();setTimeout(speak,2200)}if(m>=30)closeAlarm()},15000);
+}
+function closeAlarm(){clearInterval(alarmLoop);try{speechSynthesis.cancel()}catch(e){}$('#ovAlarm').hidden=true;alarmTask=null}
+function checkAlarms(){
+  if(alarmTask)return;
+  const n=new Date(),k=dkey(n),now=hm(n);S.fired[k]=S.fired[k]||{};
+  for(const t of tasksFor(n)){
+    if(!t.alarm||!t.time||(S.done[k]||{})[t.id])continue;
+    const sn=S.snooze[t.id];
+    if(sn&&dkey(new Date(sn))!==k){delete S.snooze[t.id];save()}
+    else if(sn){if(Date.now()>=sn){delete S.snooze[t.id];save();showAlarm(t);return}continue}
+    if(!S.fired[k][t.id]&&now>=t.time){
+      const[hh,mm]=t.time.split(':').map(Number);const due=new Date(n.getFullYear(),n.getMonth(),n.getDate(),hh,mm);
+      S.fired[k][t.id]=1;save();
+      if(n-due<60*60000){showAlarm(t);return}
+    }
+  }
+}
+let wakeLock=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+
+/* ================= Planlægning ================= */
+const TABS=[['tasks','✅ Opgaver og medicin'],['appts','📅 Aftaler'],['special','🎂 Mærkedage'],['photos','📷 Billeder'],['people','👪 Hvem er hvem'],['msg','💌 Besked'],['settings','⚙︎ Indstillinger']];
+let tab='tasks',editing=null;
+const opt=(v,l,cur)=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`;
+const chk=(b)=>b?'checked':'';
+function openPlanner(){$('#planner').hidden=false;$('#home').setAttribute('aria-hidden','true');renderPlanner()}
+function closePlanner(){$('#planner').hidden=true;$('#home').removeAttribute('aria-hidden');editing=null;renderAll()}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2200)}
+function renderPlanner(){
+  $('#ptabs').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
+  const f={tasks:pTasks,appts:pAppts,special:pSpecial,photos:pPhotos,people:pPeople,msg:pMsg,settings:pSettings}[tab];
+  const tm=addDays(new Date(),1),tmA=apptsFor(tm);
+  const bk=backupDue()&&tab!=='settings'?`<div class="banner">💾 ${backupStatus()} Tag en ny, så intet går tabt. <button class="pbtn" data-act="tab" data-tab="settings">Tag sikkerhedskopi</button></div>`:'';
+  const hasEx=S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
+  const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Far'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
+  const left=steps.filter(x=>!x[0]);
+  const intro=left.length&&!S.setupHidden?`<div class="pform" style="margin:12px 0"><h2 style="margin-top:0">Kom i gang (${steps.length-left.length} af ${steps.length})</h2><ul class="plist">${steps.map(([ok,t,tb])=>`<li class="${ok?'ok':''}"><span class="grow">${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button data-act="tab" data-tab="${tb}">Gå dertil</button>`}</li>`).join('')}</ul>${hasEx?'<p><button class="pbtn primary" data-act="clearExamples">Fjern alle eksempler</button></p>':''}<p><button class="pbtn" data-act="hideSetup">Skjul listen</button></p></div>`:'';
+  $('#pbody').innerHTML=intro+bk+(tmA.length?'':`<div class="banner">📅 Der er ingen aftaler i morgen (${fmtShort(tm)}). Skal der planlægges noget? <button class="pbtn" data-act="tab" data-tab="appts">Tilføj aftale</button></div>`)+f();
+  if(tab==='photos'||tab==='people')loadThumbs();
+}
+function cur(list,blank){return editing&&editing.tab===tab?(S[list].find(x=>x.id===editing.id)||blank):blank}
+function formBtns(){return `<div class="row"><button class="primary" type="submit">💾 Gem</button>${editing&&editing.tab===tab?'<button type="button" data-act="cancelEdit">Annuller</button>':''}</div>`}
+function itemBtns(id){return `<button data-act="edit" data-id="${id}">Ret</button><button data-act="del" data-id="${id}">Slet</button>`}
+function describeRepeat(t){return t.repeat==='daily'?'Hver dag':t.repeat==='weekdays'?'Hverdage':t.repeat==='days'?(t.days||[]).map(d=>ISO_SHORT[d-1]).join(', '):t.repeat==='once'&&t.date?cap(fmtShort(fromKey(t.date))):''}
+
+function pTasks(){
+  const t=cur('tasks',{icon:'',title:'',time:'',repeat:'daily',days:[],date:dkey(new Date()),alarm:false,med:false});
+  let h=`<form class="pform" id="f" data-kind="tasks" data-repeat="${t.repeat}"><h2 style="margin-top:0">${editing?'Ret opgave':'Ny opgave'}</h2>
+  <div class="row"><label class="sm">Ikon<input name="icon" value="${esc(t.icon)}" maxlength="4" placeholder="💊"></label><label style="flex:3 1 260px">Hvad skal huskes?<input name="title" required value="${esc(t.title)}" placeholder="Fx Tag morgenmedicin"></label></div>
+  <div class="row"><label>Klokkeslæt (valgfrit)<input type="time" name="time" value="${esc(t.time)}"></label>
+  <label>Gentag<select name="repeat" data-act="repeatChange">${opt('daily','Hver dag',t.repeat)}${opt('weekdays','Hverdage (man–fre)',t.repeat)}${opt('days','Bestemte ugedage',t.repeat)}${opt('once','Kun én dag',t.repeat)}</select></label>
+  <label class="when-once">Dato<input type="date" name="date" value="${esc(t.date)}"></label></div>
+  <div class="row when-days">${ISO_SHORT.map((n,i)=>`<label class="chk"><input type="checkbox" name="d${i+1}" ${chk((t.days||[]).includes(i+1))}>${n}</label>`).join('')}</div>
+  <div class="row"><label class="chk"><input type="checkbox" name="alarm" ${chk(t.alarm)}> 🔔 Alarm: lyd, tale og stor besked på skærmen (kræver klokkeslæt)</label></div>
+  <div class="row"><label class="chk"><input type="checkbox" name="med" ${chk(t.med)}> 💊 Medicin (vises i medicinoversigten nedenfor)</label></div>
+  ${formBtns()}</form>`;
+  // Oversigt over i dag og medicin de sidste 7 dage
+  const n=new Date(),k=dkey(n),D=S.done[k]||{},now=hm(n);
+  const AL=S.tasks.filter(x=>x.alarm&&x.time).sort(byTime);
+  const ur=!AL.length?'':`<h2>⏰ Læg de vigtigste alarmer i Ur-appen også</h2><div class="hint">Appens alarmer lyder kun, når appen er åben. Opret derfor alarmerne herunder i iPadens <b>Ur</b>-app (Alarmer → +) med samme tid, gentagelse og navn. Så ringer de altid, også når iPaden bruges til andet.</div><ul class="plist">${AL.map(x=>`<li><span class="grow"><b>${esc(x.time)}</b> · ${esc(x.title)}</span><span class="meta">Gentag: ${x.repeat==='daily'?'Hver dag':x.repeat==='weekdays'?'Hverdage':x.repeat==='days'?(x.days||[]).map(d=>ISO_SHORT[d-1]).join(', '):'Ingen (kun '+esc(x.date)+')'}</span></li>`).join('')}</ul>`;
+  h+='<h2>Status i dag</h2><ul class="plist">';
+  for(const x of tasksFor(n)){const d=D[x.id],miss=!d&&x.time&&x.time<now;h+=`<li class="${d?'ok':miss?'miss':''}"><span class="grow">${esc(x.icon||'')} <b>${esc(x.title)}</b> <span class="meta">${x.time?'kl. '+x.time:''}</span></span><span>${d?'✅ Klaret kl. '+hm(new Date(d)):miss?'❌ Ikke krydset af':'⏳ Senere'}</span>${d?`<button data-act="undo" data-id="${x.id}">Fortryd</button>`:''}</li>`}
+  h+='</ul>';
+  const meds=S.tasks.filter(x=>x.med);
+  if(meds.length){
+    h+='<h2>💊 Medicin de sidste 7 dage</h2><ul class="plist">';
+    for(let i=0;i<7;i++){const d=addDays(n,-i),dk=dkey(d),DD=S.done[dk]||{};const due=tasksFor(d).filter(x=>x.med&&(!x.created||dkey(new Date(x.created))<=dk));if(!due.length)continue;
+      h+=`<li><span class="grow"><b>${cap(fmtShort(d))}</b></span>${due.map(x=>DD[x.id]?`<span>✅ ${esc(x.title)} ${hm(new Date(DD[x.id]))}</span>`:`<span>${i===0&&x.time>=now?'⏳':'❌'} ${esc(x.title)}</span>`).join(' · ')}</li>`}
+    h+='</ul><div class="hint">Oversigten viser det, der er krydset af <b>på denne iPad</b>. Det kan ikke ses fra en anden telefon, fordi alt bliver på iPaden.</div>';
+  }
+  const oldOnce=S.tasks.filter(x=>x.repeat==='once'&&x.date&&x.date<k).length;
+  h+=`<h2>Alle opgaver</h2>${oldOnce?`<p><button class="pbtn" data-act="clearOldTasks">Ryd ${oldOnce} overståede engangsopgaver</button></p>`:''}<ul class="plist">`;
+  for(const x of [...S.tasks].sort(byTime))h+=`<li><span class="grow">${esc(x.icon||'')} <b>${esc(x.title)}</b><br><span class="meta">${x.time?'kl. '+x.time+' · ':''}${describeRepeat(x)}${x.alarm?' · 🔔 alarm':''}${x.med?' · 💊':''}</span></span>${itemBtns(x.id)}</li>`;
+  return h+'</ul>'+ur;
+}
+function pAppts(){
+  const a=cur('appts',{title:'',date:dkey(new Date()),time:'',where:'',note:'',repeat:'none'});
+  let h=`<form class="pform" id="f" data-kind="appts"><h2 style="margin-top:0">${editing?'Ret aftale':'Ny aftale'}</h2>
+  <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label></div>
+  <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Klokkeslæt<input type="time" name="time" value="${esc(a.time)}"></label>
+  <label>Gentag<select name="repeat">${opt('none','Kun denne dag',a.repeat)}${opt('weekly','Hver uge på denne ugedag',a.repeat)}</select></label></div>
+  <div class="row"><label>Hvor?<input name="where" value="${esc(a.where)}" placeholder="Fx Lægehuset, Torvet 3"></label><label>Husk (valgfrit)<input name="note" value="${esc(a.note)}" placeholder="Fx Tag sundhedskortet med"></label></div>
+  ${formBtns()}</form><div class="hint">Tip: Skal far have en alarm før en aftale (fx "Tag jakken på, du skal til lægen"), så opret også en opgave "Kun én dag" med alarm.</div><h2>Kommende aftaler</h2><ul class="plist">`;
+  const today=dkey(new Date());
+  const L=S.appts.filter(x=>x.repeat==='weekly'||x.date>=today).sort((x,y)=>(x.repeat==='weekly'?'0':x.date+x.time).localeCompare(y.repeat==='weekly'?'0':y.date+y.time));
+  if(!L.length)h+='<li>Ingen aftaler.</li>';
+  for(const x of L){const nx=x.repeat==='weekly'?nextWeekly(x):null,sk=(x.skip||[]).filter(k=>k>=today);
+    h+=`<li><span class="grow"><b>${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]+' · næste gang '+fmtShort(nx):cap(fmtShort(fromKey(x.date)))}${x.time?' kl. '+x.time:''}${x.where?' · '+esc(x.where):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
+  const old=S.appts.filter(x=>x.repeat!=='weekly'&&x.date<today).length;
+  return h+'</ul>'+(old?`<p><button class="pbtn" data-act="clearOldAppts">Ryd ${old} gamle aftaler</button></p>`:'');
+}
+function pSpecial(){
+  const s=cur('special',{name:'',date:'',type:'birthday',showAge:true});
+  let h=`<form class="pform" id="f" data-kind="special"><h2 style="margin-top:0">${editing?'Ret mærkedag':'Ny mærkedag'}</h2>
+  <div class="row"><label style="flex:2 1 240px">Navn<input name="name" required value="${esc(s.name)}" placeholder="Fx Emil"></label><label>Type<select name="type">${opt('birthday','Fødselsdag',s.type)}${opt('other','Anden mærkedag (bryllupsdag, mindedag…)',s.type)}</select></label></div>
+  <div class="row"><label>Dato (med årstal, hvis du kender det)<input type="date" name="date" required value="${esc(s.date)}"></label><label class="chk"><input type="checkbox" name="showAge" ${chk(s.showAge)}> Vis alder / antal år</label></div>
+  ${formBtns()}</form><div class="hint">Danske helligdage, mors dag, fars dag og adventssøndage kommer automatisk.</div><h2>Mærkedage</h2><ul class="plist">`;
+  for(const x of [...S.special].sort((a,b)=>a.date.slice(5).localeCompare(b.date.slice(5)))){const d=fromKey(x.date);h+=`<li><span class="grow">${x.type==='birthday'?'🎂':'⭐'} <b>${esc(x.name)}</b><br><span class="meta">${d.getDate()}. ${MONTHS[d.getMonth()]}${x.showAge?' · født/startet '+d.getFullYear():''}</span></span>${itemBtns(x.id)}</li>`}
+  return h+'</ul>';
+}
+function pPhotos(){
+  let h=`<div class="pform"><h2 style="margin-top:0">Tilføj billeder</h2><p>Vælg et eller flere billeder fra iPaden. De bliver gjort mindre automatisk, så der er plads til mange. Hver dag vises et nyt billede på forsiden, og far kan trykke på det for at se dem alle som diasshow.</p>
+  <label class="pbtn primary" style="display:inline-block;cursor:pointer">📷 Vælg billeder<input type="file" accept="image/*" multiple data-act="addPhotos" hidden></label> <span id="photoStatus"></span></div>
+  <h2>Billeder (${S.photos.length})</h2><ul class="plist">`;
+  S.photos.forEach((p,i)=>{h+=`<li><img data-thumb="${p.id}" alt=""><span class="grow"><input data-act="caption" data-id="${p.id}" value="${esc(p.caption)}" placeholder="Fx Sommerferie i Skagen 1992" style="width:100%"></span><button data-act="photoUp" data-id="${p.id}" ${i?'':'disabled'}>▲</button><button data-act="del" data-id="${p.id}">Slet</button></li>`});
+  return h+'</ul>';
+}
+function pPeople(){
+  const p=cur('people',{name:'',relation:'',phone:'',facetime:'',photo:''});
+  let h=`<form class="pform" id="f" data-kind="people"><h2 style="margin-top:0">${editing?'Ret person':'Ny person'}</h2>
+  <div class="row"><label>Navn<input name="name" required value="${esc(p.name)}" placeholder="Fx Emil"></label><label>Hvem er det for far?<input name="relation" value="${esc(p.relation)}" placeholder="Fx Din søn"></label></div>
+  <div class="row"><label>Telefonnummer<input name="phone" type="tel" value="${esc(p.phone)}" placeholder="Fx 12 34 56 78"></label><label>FaceTime (nummer eller e-mail, valgfrit)<input name="facetime" value="${esc(p.facetime)}"></label></div>
+  <div class="row"><label>Billede<input type="file" name="photoFile" accept="image/*"></label>${p.photo?'<span class="meta">Har billede. Vælg et nyt for at skifte.</span>':''}</div>
+  ${formBtns()}</form><div class="hint">"Ring" på forsiden virker på iPad, hvis iPaden er koblet til en iPhone (Opkald på andre enheder) eller har FaceTime lyd. FaceTime-knappen virker altid, hvis personen har Apple-enhed.</div><h2>Personer</h2><ul class="plist">`;
+  for(const x of S.people)h+=`<li>${x.photo?`<img data-thumb="${x.photo}" alt="">`:''}<span class="grow"><b>${esc(x.name)}</b> <span class="meta">${esc(x.relation)}${x.phone?' · '+esc(x.phone):''}</span></span>${itemBtns(x.id)}</li>`;
+  return h+'</ul>';
+}
+function pMsg(){
+  return `<form class="pform" id="f" data-kind="msg"><h2 style="margin-top:0">Besked på forsiden</h2><p>Skriv en kort, venlig besked til ${esc(S.settings.name)}. Den står på forsiden, til du skriver en ny.</p>
+  <label>Besked<textarea name="text" placeholder="Fx Godmorgen! Jeg er til frisør og kommer hjem kl. 12.">${esc(S.message.text)}</textarea></label>
+  <div class="row" style="margin-top:12px"><button class="primary" type="submit">💾 Sæt beskeden på forsiden</button><button type="button" data-act="clearMsg">Fjern beskeden</button></div></form>`;
+}
+function pSettings(){
+  const s=S.settings;
+  return `<form class="pform" id="f" data-kind="settings"><h2 style="margin-top:0">Indstillinger</h2>
+  <div class="row"><label>Hvad skal forsiden kalde ham?<input name="name" value="${esc(s.name)}" placeholder="Fx Far eller hans fornavn"></label><label>Kode til planlægning<input name="pin" inputmode="numeric" value="${esc(s.pin)}"></label></div>
+  <div class="row"><label class="chk"><input type="checkbox" name="speak" ${chk(s.speak)}> 🔈 Læs påmindelser højt</label><label class="chk"><input type="checkbox" name="night" ${chk(s.night)}> 🌙 Mørke farver om natten (kl. 22-06)</label><label class="chk"><input type="checkbox" name="weather" ${chk(s.weather)}> Vis vejret</label></div>
+  <div class="row"><label>By til vejret<input name="city" value="${esc(s.city)}" placeholder="Fx Aarhus"></label><button type="button" data-act="findCity">Find byen</button></div>
+  <div class="row"><button class="primary" type="submit">💾 Gem</button><button type="button" data-act="testAlarm">🔔 Prøv en alarm</button></div></form>
+  <h2>Sikkerhedskopi</h2><div class="pform"><p class="${backupDue()?'banner':''}" style="margin-top:0">${backupDue()?'⚠︎ ':'✓ '}${backupStatus()}</p>
+  <p>Alt gemmes kun på denne iPad. Hvis ikonet slettes fra hjemmeskærmen, eller iPaden går i stykker, forsvinder planer og billeder. Tag derfor en sikkerhedskopi <b>en gang om måneden</b> og gem den i <b>iCloud Drive</b>, eller send den til Emil. Samme fil kan bruges til at flytte alt til en ny iPad (tryk "Hent sikkerhedskopi" og vælg filen).</p>
+  <div class="row"><button type="button" class="pbtn primary" data-act="export">⬇︎ Tag sikkerhedskopi</button><label class="pbtn" style="flex:0 0 auto;display:inline-block;cursor:pointer;font-size:18px">⬆︎ Hent sikkerhedskopi<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
+  <div id="bkStep"></div>
+  ${persisted===false?'<p class="meta">iPaden har ikke givet appen beskyttet lager. Så er det ekstra vigtigt med sikkerhedskopi.</p>':''}
+  <p class="meta">Gem også de originale familiebilleder i iCloud Fotos. Appen gemmer kun mindre kopier.</p></div>
+  <h2>Om appen</h2><div class="hint">Alarmer med lyd og tale virker kun, <b>mens appen er åben på skærmen</b>. Bruges iPaden til noget andet, kommer alarmen først, når man vender tilbage til appen (op til 1 time efter). Sæt derfor de vigtigste alarmer (medicin) op i iPadens egen <b>Ur</b>-app som ekstra sikkerhed. Listen under Opgaver viser, hvilke det er. Appen holder selv skærmen tændt, mens den er åben.</div>
+  <p><button class="pbtn" data-act="reset">Slet alt og start forfra med eksempler</button></p>`;
+}
+async function loadThumbs(){for(const img of document.querySelectorAll('#pbody img[data-thumb]')){const s=await pGet(img.dataset.thumb);if(s)img.src=s}}
+
+async function submitForm(f){
+  const kind=f.dataset.kind,fd=new FormData(f),g=n=>(fd.get(n)||'').toString().trim();
+  const isEdit=editing&&editing.tab===tab;
+  const upsert=(list,obj)=>{if(isEdit){const i=S[list].findIndex(x=>x.id===editing.id);if(i>=0)S[list][i]={...S[list][i],...obj};else S[list].push({id:uid(),...obj})}else S[list].push({id:uid(),created:Date.now(),...obj})};
+  if(kind==='tasks'){
+    const days=[1,2,3,4,5,6,7].filter(i=>fd.get('d'+i));const repeat=g('repeat');
+    if(repeat==='days'&&!days.length){alert('Vælg mindst én ugedag.');return}
+    if(fd.get('alarm')&&!g('time')){alert('En alarm kræver et klokkeslæt.');return}
+    upsert('tasks',{icon:g('icon'),title:g('title'),time:g('time'),repeat,days,date:g('date'),alarm:!!fd.get('alarm'),med:!!fd.get('med')});
+  }else if(kind==='appts')upsert('appts',{title:g('title'),date:g('date'),time:g('time'),where:g('where'),note:g('note'),repeat:g('repeat')});
+  else if(kind==='special')upsert('special',{name:g('name'),date:g('date'),type:g('type'),showAge:!!fd.get('showAge')});
+  else if(kind==='people'){
+    const file=fd.get('photoFile');let photo=isEdit?(S.people.find(x=>x.id===editing.id)||{}).photo||'':'';
+    if(file&&file.size){try{const data=await resizeImage(file,700);if(photo)await pDel(photo);photo='pp_'+uid();await pPut(photo,data)}catch(e){alert(e.message)}}
+    upsert('people',{name:g('name'),relation:g('relation'),phone:g('phone'),facetime:g('facetime'),photo});
+  }
+  else if(kind==='msg')S.message={text:g('text'),at:Date.now()};
+  else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
+  editing=null;save();renderPlanner();toast('Gemt');
+}
+async function findCity(name,silent){
+  name=name||($('#f [name=city]')||{}).value||'';if(!name.trim())return;
+  try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=da&countryCode=DK&name='+encodeURIComponent(name.trim()));const j=await r.json();const c=j.results&&j.results[0];
+    if(!c){toast('Kunne ikke finde byen '+name);return}
+    Object.assign(S.settings,{city:c.name,lat:c.latitude,lon:c.longitude});S.wx=null;save();fetchWeather(true);
+    if(!silent){renderPlanner();toast('Vejret vises nu for '+c.name)}
+  }catch(e){toast('Kunne ikke søge. Er der internet?')}
+}
+async function addPhotos(files){
+  const st=$('#photoStatus');let i=0;
+  for(const f of files){i++;if(st)st.textContent=`Gemmer billede ${i} af ${files.length}…`;try{const data=await resizeImage(f);const id='ph_'+uid();await pPut(id,data);S.photos.push({id,caption:''})}catch(e){}}
+  save();dayPhotoId=null;renderPlanner();toast(`${i} billeder tilføjet`);
+}
+let bkFile=null;
+const DAY=86400000;
+function backupAge(){return S.lastBackup?Math.floor((Date.now()-S.lastBackup)/DAY):null}
+function backupDue(){const a=backupAge();return a===null?(Date.now()-(S.created||Date.now())>7*DAY):a>=30}
+function backupStatus(){const a=backupAge();
+  if(a===null)return 'Der er endnu ikke taget en sikkerhedskopi.';
+  return 'Sidste sikkerhedskopi: '+(a===0?'i dag':a===1?'i går':'for '+a+' dage siden')+'.'}
+async function exportData(){
+  const st=$('#bkStep');if(st)st.innerHTML='Gør filen klar…';
+  const photos={};const ids=[...S.photos.map(p=>p.id),...S.people.map(p=>p.photo).filter(Boolean)];
+  for(const id of ids){const d=await pGet(id);if(d)photos[id]=d}
+  const json=JSON.stringify({app:'mindag',version:1,savedAt:Date.now(),data:S,photos});
+  const name=`min-dag-sikkerhedskopi-${dkey(new Date())}.json`;
+  try{bkFile=new File([json],name,{type:'application/json'})}catch(e){bkFile=new Blob([json],{type:'application/json'});bkFile.name=name}
+  const mb=(bkFile.size/1048576).toFixed(1).replace('.',',');
+  if(st)st.innerHTML=`<p>Filen er klar (${mb} MB). Tryk på knappen og vælg <b>Gem i Filer → iCloud Drive</b>, eller send den til Emil med Mail eller AirDrop.</p><button type="button" class="pbtn primary" data-act="shareBackup">📤 Gem eller send filen</button>`;
+}
+function markBackup(){S.lastBackup=Date.now();save();bkFile=null;renderPlanner();toast('Sikkerhedskopi gemt')}
+function downloadBackup(){const a=document.createElement('a');a.href=URL.createObjectURL(bkFile);a.download=bkFile.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);markBackup()}
+function shareBackup(){
+  if(!bkFile)return;
+  let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[bkFile]}))}catch(e){}
+  if(!can)return downloadBackup();
+  navigator.share({files:[bkFile],title:'Min dag – sikkerhedskopi'}).then(markBackup).catch(e=>{if(e&&e.name==='AbortError')return;downloadBackup()});
+}
+async function importData(file){
+  try{const j=JSON.parse(await file.text());if(j.app!=='mindag')throw 0;
+    if(!confirm('Erstat alt på denne iPad med sikkerhedskopien?'))return;
+    for(const[id,d]of Object.entries(j.photos||{}))await pPut(id,d);
+    S=Object.assign(defaults(),j.data,{settings:Object.assign(defaults().settings,(j.data||{}).settings||{})});save();dayPhotoId=null;renderPlanner();toast('Sikkerhedskopien er hentet');
+  }catch(e){alert('Filen kunne ikke læses som en sikkerhedskopi.')}
+}
+
+/* ================= Hændelser ================= */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id;
+  if(b.tagName==='SELECT'||b.tagName==='INPUT')return;
+  switch(act){
+    case 'start':unlockAudio();keepAwake();$('#ovStart').hidden=true;setTimeout(morningCheck,600);break;
+    case 'toggle':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(S.done[k][id]){if(Date.now()-S.done[k][id]<3*60000){delete S.done[k][id];save();renderTodo();renderNext()}break}S.done[k][id]=Date.now();delete S.snooze[id];save();renderTodo();renderNext();praise();break}
+    case 'undo':{const k=dkey(new Date());if(S.done[k])delete S.done[k][id];save();renderPlanner();toast('Afkrydsning fjernet');break}
+    case 'openWeek':openWeek();break;
+    case 'openShow':openShow();break;
+    case 'showPrev':clearInterval(showTimer);showAt(-1);break;
+    case 'showNext':clearInterval(showTimer);showAt(1);break;
+    case 'closeOv':closeOv();break;
+    case 'alarmDone':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(alarmTask&&alarmTask.id!=='test')S.done[k][alarmTask.id]=Date.now();save();closeAlarm();renderTodo();break}
+    case 'alarmSnooze':if(alarmTask&&alarmTask.id!=='test'){const sk=dkey(new Date())+alarmTask.id;S.snoozeN=S.snoozeN||{};for(const k in S.snoozeN)if(k.slice(0,10)<dkey(new Date()))delete S.snoozeN[k];S.snoozeN[sk]=(S.snoozeN[sk]||0)+1;S.snooze[alarmTask.id]=Date.now()+10*60000;save()}closeAlarm();break;
+    case 'askPin':$('#pinInput').value='';$('#pinErr').textContent='';showOv('#ovPin');setTimeout(()=>$('#pinInput').focus(),50);break;
+    case 'checkPin':if($('#pinInput').value===S.settings.pin){closeOv();openPlanner()}else $('#pinErr').textContent='Forkert kode';break;
+    case 'closePlanner':closePlanner();break;
+    case 'tab':tab=b.dataset.tab;editing=null;renderPlanner();window.scrollTo(0,0);$('#planner').scrollTop=0;break;
+    case 'edit':editing={tab,id};renderPlanner();$('#planner').scrollTop=0;break;
+    case 'cancelEdit':editing=null;renderPlanner();break;
+    case 'del':{
+      const list={tasks:'tasks',appts:'appts',special:'special',photos:'photos',people:'people'}[tab];
+      const item=S[list].find(x=>x.id===id);if(!item||!confirm('Slet "'+(item.title||item.name||item.what||item.caption||'billedet')+'"?'))return;
+      if(list==='photos')await pDel(id);if(list==='people'&&item.photo)await pDel(item.photo);
+      S[list]=S[list].filter(x=>x.id!==id);save();dayPhotoId=null;renderPlanner();break}
+    case 'photoUp':{const i=S.photos.findIndex(x=>x.id===id);if(i>0){[S.photos[i-1],S.photos[i]]=[S.photos[i],S.photos[i-1]];save();renderPlanner()}break}
+    case 'skipNext':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=(a.skip||[]).filter(k=>k>=dkey(new Date()));a.skip.push(dkey(nextWeekly(a)));save();renderPlanner();toast('Aflyst én gang')}break}
+    case 'unskip':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=[];save();renderPlanner()}break}
+    case 'clearOldTasks':{const t=dkey(new Date());S.tasks=S.tasks.filter(x=>!(x.repeat==='once'&&x.date&&x.date<t));save();renderPlanner();break}
+    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne Mor, Emil og Oskar bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
+    case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
+    case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
+    case 'clearMsg':S.message={text:'',at:Date.now()};save();renderPlanner();toast('Beskeden er fjernet');break;
+    case 'testAlarm':unlockAudio();showAlarm({id:'test',icon:'🔔',title:'Dette er en prøve-alarm'});break;
+    case 'export':exportData();break;
+    case 'shareBackup':shareBackup();break;
+    case 'reset':if(confirm('Er du sikker? Alt slettes (billeder også).')&&confirm('Helt sikker?')){for(const p of S.photos)await pDel(p.id);for(const p of S.people)if(p.photo)await pDel(p.photo);S=defaults();save();renderPlanner();toast('Nulstillet')}break;
+  }
+});
+let plannerActive=Date.now();['click','input','keydown'].forEach(ev=>document.addEventListener(ev,()=>plannerActive=Date.now(),true));
+setInterval(()=>{if(!$('#planner').hidden&&Date.now()-plannerActive>10*60000)closePlanner()},30000);
+window.addEventListener('online',()=>fetchWeather(true));
+document.addEventListener('submit',e=>{e.preventDefault();submitForm(e.target)});
+document.addEventListener('change',e=>{
+  const t=e.target,act=t.dataset.act;
+  if(act==='repeatChange')t.form.dataset.repeat=t.value;
+  else if(act==='addPhotos'&&t.files.length)addPhotos([...t.files]);
+  else if(act==='import'&&t.files[0])importData(t.files[0]);
+  else if(act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p.caption=t.value.trim();save();dayPhotoId=null;toast('Billedtekst gemt')}}
+});
+$('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=checkPin]').click()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms()}});
+
+/* ================= Start ================= */
+$('#startGreet').textContent=`${greeting(new Date().getHours())}, ${S.settings.name}`;
+if(!S.created)S.created=Date.now();
+save();renderAll();fetchWeather();
+setInterval(()=>fetchWeather(),10*60000);
+/* Bed iPaden om at passe på data, så de ikke ryddes ved pladsmangel */
+let persisted=null;
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(ok=>ok||navigator.storage.persist()).then(ok=>{persisted=!!ok}).catch(()=>{})}
+setInterval(()=>{
+  renderClock();
+  if(dkey(new Date())!==lastDay){renderAll();fetchWeather(true)}
+},1000);
+setInterval(()=>{if($('#planner').hidden){renderTodo();renderPlan()}checkAlarms();morningCheck()},15000);
+setTimeout(checkAlarms,1500);
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
