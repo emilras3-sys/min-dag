@@ -311,6 +311,23 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 
 /* Uden Mærkedage-kort: Dagens plan fylder højre kolonne */
 @media (min-width:760px) and (min-height:600px){#wPlan{max-height:none;flex:1 1 0;overflow:auto}#wMsg{max-height:40%}}
+
+/* Større kontaktbar (Emil 10/12) */
+@media (min-width:760px) and (min-height:600px){
+ #wPeople{padding:14px 16px}
+ .people{gap:14px}
+ .person{padding:10px 12px;gap:14px;border-radius:24px}
+ .person .pp{width:72px;height:72px}.person .pp .ic{width:34px;height:34px}
+ .person .pn{font-size:20px}.person .pr{font-size:14.5px}
+ .person .pa{gap:8px}.person .pa a{min-height:54px;padding:0 18px;font-size:16px}
+}
+
+@media (min-width:760px) and (min-height:600px){
+ .person{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-areas:"pp pn" "pp pa";column-gap:14px;row-gap:6px;align-items:center;min-width:0}
+ .person .pp{grid-area:pp}.person .pn{grid-area:pn;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.person .pa{grid-area:pa;margin:0;min-width:0}
+ .person .pa a{flex:1 1 0;min-height:48px;padding:0 10px;min-width:0}
+}
+.pn .pr{display:inline;padding:0;margin-left:4px;font-weight:400;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -628,7 +645,7 @@ async function renderPeople(){
   let h=`<h2>${ic('phone',1)} Ring til</h2><div class="people">`;
   for(const p of P){
     const tel=(p.phone||'').replace(/[^\d+]/g,''),ft=(p.facetime||p.phone||'').replace(/\s/g,'');
-    h+=`<div class="person"><div class="pp" data-photo="${esc(p.photo||'')}">${p.photo?'':ic('user')}</div><div class="pn">${esc(p.name)}</div><div class="pr">${esc(p.relation)}</div><div class="pa">${tel?`<a href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}${ft?`<a class="ft" href="facetime:${esc(ft)}">${ic('video')} FaceTime</a>`:''}</div></div>`;
+    h+=`<div class="person"><div class="pp" data-photo="${esc(p.photo||'')}">${p.photo?'':ic('user')}</div><div class="pn">${esc(p.name)}${p.relation?` <span class="pr">${esc(p.relation)}</span>`:''}</div><div class="pa">${tel?`<a href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}${ft?`<a class="ft" href="facetime:${esc(ft)}">${ic('video')} FaceTime</a>`:''}</div></div>`;
   }
   $('#wPeople').innerHTML=h+'</div>';
   for(const el of document.querySelectorAll('#wPeople .pp[data-photo]')){const id=el.dataset.photo;if(id){const src=await pGet(id);if(src)el.style.backgroundImage=`url("${src}")`;else el.innerHTML=ic('user')}}
