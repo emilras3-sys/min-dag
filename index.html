@@ -253,6 +253,35 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 #wTodo .med{background:var(--sage)}#wTodo .med.done{background:var(--okbg)}#wTodo .med.late{background:var(--softbg)}
 .sub{font-size:18px;font-weight:600;color:var(--muted);margin:4px 4px 8px;display:flex;align-items:center;gap:8px}
 .sub+.med,.sub+.task{margin-top:0}
+
+/* Luftigere og mindre skala (Emil 10/12) */
+@media (min-width:760px) and (min-height:600px){
+ body{font-size:17px}
+ .grid{gap:18px;padding:18px 22px 10px;padding-top:max(18px,env(safe-area-inset-top))}
+ .col{gap:18px}
+ .w{padding:18px 20px;border-radius:26px}
+ .w h2{font-size:19px;margin:0 0 12px}.w h2 small{font-size:15px}
+ .ibub{width:32px;height:32px}.ibub .ic{width:18px;height:18px}
+ .empty{font-size:16px}
+ .greet{font-size:17px}.time{font-size:clamp(56px,6.4vw,88px);letter-spacing:-2px}.date{font-size:clamp(18px,1.7vw,24px)}.part{font-size:16px}
+ .nownext{font-size:15px;padding:5px 14px}
+ #wClock #wWx{padding-top:12px;margin-top:12px}.wxtop .ic{width:34px;height:34px}.wxdeg{font-size:30px}.wxsay{font-size:16px}.wxmeta{font-size:14px}.wxadv{font-size:14px;padding:4px 12px}
+ #wPhoto .cap{font-size:16px}#wPhoto .ph{font-size:16px}
+ .sub{font-size:15px;margin:6px 4px 8px}
+ .task{min-height:54px;padding:8px 12px;gap:12px;font-size:17px;margin-bottom:10px;border-radius:18px}.task .box{width:34px;height:34px;border-width:2px;font-size:18px}.task .ico,.task .ttl .ico{font-size:18px}.task .when{font-size:14.5px}
+ .med{min-height:54px;padding:8px 10px 8px 14px;margin-bottom:10px;border-radius:18px}.med .mi{font-size:20px}.med .mt b{font-size:17px}.med .mt span{font-size:14.5px}
+ .med button{min-height:46px;padding:0 16px;font-size:16px}.med.done button{font-size:14px}
+ .praise{font-size:16px;padding:8px 12px}
+ .appt{padding:10px 14px;margin-bottom:8px;border-radius:18px}.appt .at{font-size:14px}.appt .an{font-size:18px}.appt .aw{font-size:14.5px}
+ .soonday{padding:6px 4px;font-size:15px}.tomorrow{font-size:15px}
+ .bigbtn{min-height:46px;font-size:16px;margin-top:10px}
+ .ev{padding:8px 12px;margin-bottom:8px;border-radius:16px}.ev .ei{font-size:20px}.ev .ew{font-size:14.5px}.evcall{padding:7px 12px;font-size:15px}
+ .msgtext{font-size:18px}.msgmeta{font-size:13.5px}
+ #wPeople{padding:10px 14px}
+ .person{padding:5px;border-radius:20px}.person .pp{width:44px;height:44px}.person .pp .ic{width:24px;height:24px}
+ .person .pn{font-size:17px}.person .pr{font-size:13.5px}.person .pa a{min-height:44px;padding:0 14px;font-size:15px}
+ .planbtn{font-size:15px;padding:8px 16px}
+}
 </style>
 </head>
 <body>
