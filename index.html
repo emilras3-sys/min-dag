@@ -210,7 +210,7 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
  .col>.w{flex:0 0 auto;min-height:0}
  #wPhoto,#wTodo,#wDays{flex:1 1 0;overflow:auto;-webkit-overflow-scrolling:touch}
  #wPhoto{min-height:0!important;overflow:hidden}.col{overflow:hidden}#wDays{min-height:110px}
- #wMed{max-height:55%;overflow:auto}#wPlan{max-height:68%;overflow:auto}#wMsg{max-height:30%;overflow:auto}
+ #wPlan{max-height:68%;overflow:auto}#wMsg{max-height:32%;overflow:auto}#wPhoto{min-height:200px!important}
  .planrow{padding:0 0 max(8px,env(safe-area-inset-bottom))!important;height:calc(56px + env(safe-area-inset-bottom))}
  .planbtn{margin:0 18px 0 auto;padding:9px 18px;font-size:17px}
  .w{padding:16px 18px;border-radius:28px}
@@ -219,7 +219,7 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
  .empty{font-size:19px}
  #wClock{padding:12px 18px}.greet{font-size:20px}.time{font-size:clamp(64px,7.6vw,104px);letter-spacing:-3px;margin:0 0 4px}.date{font-size:clamp(20px,1.95vw,28px)}.part{font-size:19px;margin-top:0}
  .nownext{margin-top:8px;padding:6px 16px;font-size:18px}
- #wWx{padding:10px 16px}.wxrow{gap:12px;flex-wrap:nowrap}.wxtop{gap:10px}.wxtop .ic{width:40px;height:40px}.wxdeg{font-size:36px}.wxsay{font-size:18px}.wxmeta{font-size:15px;margin-top:2px}.wxadv{font-size:16px;padding:5px 12px;margin-top:4px}
+ #wWx{padding:10px 0 0;margin-top:10px}.wxrow{gap:12px;flex-wrap:nowrap}.wxtop{gap:10px}.wxtop .ic{width:40px;height:40px}.wxdeg{font-size:36px}.wxsay{font-size:18px}.wxmeta{font-size:15px;margin-top:2px}.wxadv{font-size:16px;padding:5px 12px;margin-top:4px}
  #wPhoto .cap{font-size:18px;padding:8px 14px;left:10px;right:10px;bottom:10px}#wPhoto .tag{font-size:15px}#wPhoto .ph{font-size:18px}
  .task{min-height:62px;padding:8px 12px;gap:12px;font-size:20px;margin-bottom:8px;border-radius:20px}.task .box{width:40px;height:40px;border-width:2.5px;font-size:22px}.task .ico{font-size:22px}.task .ttl .ico{font-size:20px}.task .when{font-size:17px}
  .med{min-height:62px;padding:8px 10px 8px 14px;gap:8px 10px;margin-bottom:8px;border-radius:20px}.med .mi{font-size:24px}.med .mt{flex:1 1 0;hyphens:manual;-webkit-hyphens:manual}.med .mt b{font-size:20px}.med .mt span{font-size:17px}
@@ -240,22 +240,29 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
 }
 @media (min-width:760px) and (min-height:600px) and (orientation:portrait){
  .grid{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"c1 c1" "c2 c3" "people people"}
- .c1{display:grid;grid-template-columns:1.7fr 1fr;grid-template-rows:auto auto auto;gap:14px}
- #wClock{grid-column:1;grid-row:1}#wWx{grid-column:1;grid-row:2}#wMsg{grid-column:1;grid-row:3;max-height:none}#wPhoto{grid-column:2;grid-row:1/4;min-height:200px!important}
+ .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto;gap:14px}
+ #wClock{grid-column:1;grid-row:1}#wPhoto{grid-column:2;grid-row:1;min-height:200px!important}
  .person{min-width:0}.person .pr{display:none}.person .pa a.ft{display:none}
 }
+
+/* Vejret inde i ur-kortet, medicin inde i Husk i dag */
+#wClock{flex-direction:column;align-items:stretch}
+#wClock #wWx{grid-area:auto;background:transparent;box-shadow:none;border-radius:0;border-top:1.5px solid rgba(0,0,0,.08);padding:14px 0 0;margin-top:14px}
+body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
+#wClock #wWx .wxrow{justify-content:center}
+#wTodo .med{background:var(--sage)}#wTodo .med.done{background:var(--okbg)}#wTodo .med.late{background:var(--softbg)}
+.sub{font-size:18px;font-weight:600;color:var(--muted);margin:4px 4px 8px;display:flex;align-items:center;gap:8px}
+.sub+.med,.sub+.task{margin-top:0}
 </style>
 </head>
 <body>
 
 <main id="home" class="grid">
   <div class="col c1"><section class="w" id="wClock"></section>
-  <section class="w" id="wWx"></section>
-  <section class="w" id="wMsg"></section>
   <section class="w" id="wPhoto"></section></div>
-  <div class="col c2"><section class="w" id="wMed"></section>
-  <section class="w" id="wTodo"></section></div>
+  <div class="col c2"><section class="w" id="wTodo"></section></div>
   <div class="col c3"><section class="w" id="wPlan"></section>
+  <section class="w" id="wMsg"></section>
   <section class="w" id="wDays"></section></div>
   <section class="w" id="wPeople"></section>
 </main>
@@ -445,7 +452,7 @@ function renderNext(){
   const x=items[0];el.hidden=!x;if(x)el.textContent=`${whenWords(x.time)}: ${x.text}`;
 }
 function renderClockShell(){
-  $('#wClock').innerHTML=`<div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div>`;
+  $('#wClock').innerHTML=`<div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div><div id="wWx"></div>`;
   lastMinute='';
 }
 
@@ -466,22 +473,23 @@ function praise(){const el=document.createElement('div');el.className='praisepop
   if(actx){try{const t0=actx.currentTime;[523,784].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.25,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.4);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+.42)})}catch(e){}}}
 function renderMed(){
   const n=new Date(),k=dkey(n),now=hm(n),M=tasksFor(n).filter(t=>t.med),D=S.done[k]||{};
-  const el=$('#wMed');if(!M.length){el.innerHTML=`<h2>${ic('pill',1)} Medicin i dag</h2><p class="empty">Ingen medicin i dag.</p>`;return}
-  let h=`<h2>${ic('pill',1)} Medicin i dag <small>${M.filter(t=>D[t.id]).length} af ${M.length} taget</small></h2>`;
+  if(!M.length)return {h:'',n:0,c:0};
+  let h='';
   for(const t of M){
     const done=!!D[t.id],late=!done&&t.time&&t.time<now;
     const when=done?`Taget kl. ${hm(new Date(D[t.id]))}`:late?`Planlagt kl. ${t.time}`:t.time?whenWords(t.time):'I dag';
     h+=`<div class="med ${done?'done':''} ${late?'late':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">✓ Taget</button>`}</div>`;
   }
-  el.innerHTML=h;
+  return {h,n:M.length,c:M.filter(t=>D[t.id]).length};
 }
 function renderTodo(){
-  renderMed();
+  const med=renderMed();
   const n=new Date(),k=dkey(n),now=hm(n),T=tasksFor(n).filter(t=>!t.med),D=S.done[k]||{};
-  const c=T.filter(t=>D[t.id]).length;
-  let h=`<h2>${ic('check',1)} Husk i dag <small>${c} af ${T.length} klaret</small></h2>`;
-  if(T.length&&c===T.length)h+=`<div class="praise">🌟 Godt klaret! Alt er gjort i dag.</div>`;
-  if(!T.length)h+='<p class="empty">Ingen opgaver i dag.</p>';
+  const c=T.filter(t=>D[t.id]).length,all=T.length+med.n,allc=c+med.c;
+  let h=`<h2>${ic('check',1)} Husk i dag <small>${allc} af ${all} klaret</small></h2>`;
+  if(all&&allc===all)h+=`<div class="praise">🌟 Godt klaret! Alt er gjort i dag.</div>`;
+  if(med.n){h+=`<div class="sub">${ic('pill')} Medicin</div>`+med.h;if(T.length)h+=`<div class="sub">${ic('check')} Opgaver</div>`}
+  if(!all)h+='<p class="empty">Ingen opgaver i dag.</p>';
   for(const t of T){
     const done=!!D[t.id],late=!done&&t.time&&t.time<now;
     const when=done?`Klaret kl. ${hm(new Date(D[t.id]))}${Date.now()-D[t.id]<3*60000?' · tryk igen for at fortryde':''}`:t.time?(late?`Planlagt kl. ${t.time}`:whenWords(t.time)):'I løbet af dagen';
