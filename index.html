@@ -308,6 +308,9 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
  .person .pn{font-size:15.5px}.person .pr{font-size:12.5px}.person .pa a{min-height:42px;padding:0 12px;font-size:14px}
  .planbtn{font-size:14px;padding:7px 14px}
 }
+
+/* Uden Mærkedage-kort: Dagens plan fylder højre kolonne */
+@media (min-width:760px) and (min-height:600px){#wPlan{max-height:none;flex:1 1 0;overflow:auto}#wMsg{max-height:40%}}
 </style>
 </head>
 <body>
@@ -317,8 +320,7 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
   <section class="w" id="wPhoto"></section></div>
   <div class="col c2"><section class="w" id="wTodo"></section></div>
   <div class="col c3"><section class="w" id="wPlan"></section>
-  <section class="w" id="wMsg"></section>
-  <section class="w" id="wDays"></section></div>
+  <section class="w" id="wMsg"></section></div>
   <section class="w" id="wPeople"></section>
 </main>
 <div class="planrow" style="display:flex;padding:0 0 max(24px,env(safe-area-inset-bottom))"><button class="planbtn" data-act="askPin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> Planlæg</button></div>
@@ -555,6 +557,10 @@ function renderTodo(){
 function renderPlan(){
   const n=new Date(),now=hm(n),A=apptsFor(n);
   let h=`<h2>${ic('cal',1)} Dagens plan</h2>`,nextDone=false;
+  for(const e of eventsOn(n)){
+    const who=e.type==='birthday'&&e.name?S.people.find(p=>p.phone&&e.name.toLowerCase().includes(p.name.toLowerCase())):null,tel=who?who.phone.replace(/[^\d+]/g,''):'';
+    h+=`<div class="ev today"><span class="ei">${e.icon}</span><div style="flex:1"><div class="en">${esc(e.text)}${e.type==='birthday'?' i dag':''}</div></div>${tel?`<a class="evcall" href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}</div>`;
+  }
   if(!A.length)h+='<p class="empty">Ingen aftaler i dag. En rolig dag.</p>';
   for(const a of A){
     const past=a.time&&a.time<now&&hm(new Date(n.getTime()-60*60000))>a.time;
@@ -562,14 +568,15 @@ function renderPlan(){
     h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
   }
   let soon='';
-  for(let i=1;i<=3;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
-    const items=[...A2.map(a=>`${a.time?esc(a.time)+' ':''}${esc(a.title)}`),...E2.map(e=>esc(e.text))];
+  for(let i=1;i<=4;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
+    const items=[...A2.map(a=>`${a.time?esc(a.time)+' ':''}${esc(a.title)}`),...E2.map(e=>e.icon+' '+esc(e.text))];
     soon+=`<div class="soonday"><b>${dayLabel(i,d)}</b><span>${items.length?items.join(' · '):'Ingen aftaler'}</span></div>`}
   h+=`<div class="soon">${soon}</div>`;
   h+=`<button class="bigbtn" data-act="openWeek">Se hele ugen ${ic('arrow')}</button>`;
   $('#wPlan').innerHTML=h;
 }
 function renderDays(){
+  if(!$('#wDays'))return; // Mærkedage vises nu i Dagens plan
   const U=upcoming(30).slice(0,5);
   let h=`<h2>${ic('gift',1)} Mærkedage</h2>`;
   if(!U.length)h+='<p class="empty">Ingen mærkedage den næste måned.</p>';
