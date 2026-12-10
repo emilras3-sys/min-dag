@@ -210,7 +210,7 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
  .col>.w{flex:0 0 auto;min-height:0}
  #wPhoto,#wTodo,#wDays{flex:1 1 0;overflow:auto;-webkit-overflow-scrolling:touch}
  #wPhoto{min-height:0!important;overflow:hidden}.col{overflow:hidden}#wDays{min-height:110px}
- #wPlan{max-height:68%;overflow:auto}#wMsg{max-height:32%;overflow:auto}#wPhoto{min-height:200px!important}
+ #wPlan{max-height:68%;overflow:auto}#wMsg{max-height:32%;overflow:auto}#wPhoto{min-height:120px!important}
  .planrow{padding:0 0 max(8px,env(safe-area-inset-bottom))!important;height:calc(56px + env(safe-area-inset-bottom))}
  .planbtn{margin:0 18px 0 auto;padding:9px 18px;font-size:17px}
  .w{padding:16px 18px;border-radius:28px}
@@ -394,7 +394,7 @@ body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;bo
   <div class="scap" id="showTop"></div>
   <img id="showImg" alt="">
   <div class="scap" id="showCap"></div>
-  <div class="sbar"><button data-act="showPrev">◀ Forrige</button><button class="sclose" data-act="closeOv">◀ Tilbage</button><button data-act="showNext">Næste ▶</button></div>
+  <div class="sbar"><button class="sclose" data-act="closeOv">✕ Luk</button></div>
 </div>
 <div class="ov" id="ovSheet" hidden><div class="sheet" id="sheetBody"></div></div>
 <div class="ov" id="ovPin" hidden><div class="sheet" style="max-width:520px">
@@ -629,7 +629,7 @@ async function renderPhoto(){
   if(dayPhotoId===p.id&&el.querySelector('img'))return;
   dayPhotoId=p.id;
   const src=await pGet(p.id);
-  el.innerHTML=`<button data-act="openShow" aria-label="Se alle billeder">${src?`<img src="${src}" alt="">`:''}<span class="tag">Dagens billede</span>${photoText(p)?`<div class="cap">${photoText(p)}</div>`:''}</button>`;
+  el.innerHTML=`<button data-act="openShow" aria-label="Se alle billeder">${src?`<img src="${src}" alt="">`:''}<span class="tag">Dagens billede</span>${(p.place||p.year)?`<div class="cap"><b>${[p.place,p.year].filter(Boolean).map(esc).join(', ')}</b></div>`:''}</button>`;
 }
 
 const PRAISE=['Godt gået!','Flot klaret!','Sådan!','Godt husket!','Det var godt!'];
@@ -851,11 +851,11 @@ async function openShow(){
   if(!S.photos.length)return;
   const n=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).getTime()/864e5);
   showIdx=n%S.photos.length;showOv('#ovShow');autoClose(5*60000);await showAt(0);
-  clearInterval(showTimer);showTimer=setInterval(()=>showAt(1),10000);
+  clearInterval(showTimer);
 }
 async function showAt(step){
   const L=S.photos.length;if(!L)return;showIdx=(showIdx+step+L)%L;const p=S.photos[showIdx];
-  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').innerHTML=photoText(p);$('#showTop').textContent=`Billede ${showIdx+1} af ${L}`;
+  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').innerHTML=photoText(p);$('#showTop').textContent='Dagens billede';
 }
 
 /* ================= Alarm, lyd og tale ================= */
