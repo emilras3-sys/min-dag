@@ -516,7 +516,7 @@ function defaults(){
   const md=d=>`${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   return {
     v:1,
-    settings:{name:'Far',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'Aarhus',lat:56.1567,lon:10.2108},
+    settings:{name:'Henrik',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'Aarhus',lat:56.1567,lon:10.2108},
     ...exampleData(),
     people:[
       {id:uid(),name:'Kirsten',relation:'Din kone',phone:'',facetime:'',photo:''},
@@ -535,6 +535,7 @@ function load(){
   return defaults();
 }
 let S=load();
+if(S.settings.name==='Far'&&!S.setupNameOk)S.settings.name='Henrik';
 if(S.settings.city==='København'&&!S.cityChosen){Object.assign(S.settings,{city:'Aarhus',lat:56.1567,lon:10.2108});S.wx=null}
 function save(){
   const k=dkey(addDays(new Date(),-14));
@@ -602,9 +603,9 @@ function renderClock(){
   const m=dkey(n)+hm(n);
   if(m===lastMinute)return;
   lastMinute=m;
-  $('#cGreet').textContent=`${greeting(h)}, ${S.settings.name}`;
+  $('#cGreet').textContent=`${greeting(h)} ${S.settings.name}`;
   $('#cDate').textContent=`${cap(DAYS[n.getDay()])} ${fmtDate(n)}`;
-  $('#cPart').textContent=`Det er ${DAYS[n.getDay()]} ${partOfDay(h)}`;
+  $('#cPart').hidden=true;
   renderNext();
 }
 function renderNext(){
@@ -639,8 +640,8 @@ function renderMed(){
   let h='';
   for(const t of M){
     const done=!!D[t.id],late=!done&&t.time&&t.time<now;
-    const when=done?`Taget kl. ${hm(new Date(D[t.id]))}`:late?`Planlagt kl. ${t.time}`:t.time?whenWords(t.time):'I dag';
-    h+=`<div class="med ${done?'done':''} ${late?'late':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">✓ Taget</button>`}</div>`;
+    const when=done?`Taget kl. ${hm(new Date(D[t.id]))} ✓`:late?`Planlagt kl. ${t.time}`:t.time?whenWords(t.time):'I dag';
+    h+=`<div class="med ${done?'done':''} ${late?'late':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">Tryk når taget</button>`}</div>`;
   }
   return {h,n:M.length,c:M.filter(t=>D[t.id]).length};
 }
@@ -819,7 +820,7 @@ function morningCheck(){
   const n=new Date(),k=dkey(n);if(n.getHours()<6||n.getHours()>=12||S.morningShown===k||!$('#ovStart').hidden||alarmTask||!$('#planner').hidden)return;
   S.morningShown=k;save();
   const A=apptsFor(n),M=tasksFor(n).filter(t=>t.med),E=eventsOn(n);
-  let h=`<h1>${ic('sun')} Godmorgen, ${esc(S.settings.name)}</h1><p style="font-size:30px;margin:0 0 18px">I dag er det <b>${DAYS[n.getDay()]} den ${fmtDate(n)}</b>.</p>`;
+  let h=`<h1>${ic('sun')} Godmorgen ${esc(S.settings.name)}</h1><p style="font-size:30px;margin:0 0 18px">I dag er det <b>${DAYS[n.getDay()]} den ${fmtDate(n)}</b>.</p>`;
   if(E.length)h+=`<div class="wday today"><h3>I dag</h3>${E.map(e=>`<div class="it">${e.icon} <strong>${esc(e.text)}</strong></div>`).join('')}</div>`;
   h+=`<div class="wday" style="margin-top:10px"><h3>Det skal du i dag</h3>${A.length?A.map(a=>`<div class="it"><b>${a.time?esc(a.time):''}</b> ${esc(a.title)}${a.where?' · '+esc(a.where):''}</div>`).join(''):'<div class="none">Ingen aftaler. En rolig dag.</div>'}</div>`;
   if(M.length)h+=`<div class="wday" style="margin-top:10px"><h3>Husk din medicin</h3>${M.map(t=>`<div class="it"><b>${t.time?esc(t.time):''}</b> ${esc(t.title)}</div>`).join('')}</div>`;
@@ -871,7 +872,7 @@ function showAlarm(t){
   alarmTask=t;const n=new Date();
   $('#alarmBody').innerHTML=`<div class="aico">${esc(t.icon||'🔔')}</div><div class="aclock">Klokken er ${hm(n)}</div><div class="atitle">${esc(t.title)}</div><button class="adone" data-act="alarmDone">✓ Klaret</button>${(S.snoozeN||{})[dkey(n)+t.id]>=2?'':'<button class="asnooze" data-act="alarmSnooze">Om lidt (10 minutter)</button>'}`;
   $('#ovAlarm').hidden=false;alarmStarted=Date.now();
-  const mm=n.getMinutes(),speak=()=>say(`Klokken er ${n.getHours()}${mm?(mm<10?' nul ':' ')+mm:''}. ${S.settings.name==='Far'?'':S.settings.name+', '}det er tid til: ${t.title}.`);
+  const mm=n.getMinutes(),speak=()=>say(`Klokken er ${n.getHours()}${mm?(mm<10?' nul ':' ')+mm:''}. ${S.settings.name+', '}det er tid til: ${t.title}.`);
   // Ringer i 20 sek., siger beskeden, ringer igen … i op til 3 minutter. Derefter igen efter 10 og 20 minutter. Efter 30 minutter lukker den stille.
   const cycle=()=>{if(!alarmTask)return;startRing(20,()=>{if(!alarmTask)return;speak();setTimeout(()=>{if(alarmTask&&Date.now()-cycleStart<3*60000)cycle()},6000)})};
   let cycleStart=Date.now();cycle();
@@ -911,7 +912,7 @@ function renderPlanner(){
   const tm=addDays(new Date(),1),tmA=apptsFor(tm);
   const bk=backupDue()&&tab!=='settings'?`<div class="banner">💾 ${backupStatus()} Tag en ny, så intet går tabt. <button class="pbtn" data-act="tab" data-tab="settings">Tag sikkerhedskopi</button></div>`:'';
   const hasEx=S.photos.some(x=>x.ex)||S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
-  const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Far'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.filter(p=>!p.ex).length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
+  const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Henrik'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.filter(p=>!p.ex).length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
   const left=steps.filter(x=>!x[0]);
   const intro=left.length&&!S.setupHidden?`<div class="pform" style="margin:12px 0"><h2 style="margin-top:0">Kom i gang (${steps.length-left.length} af ${steps.length})</h2><ul class="plist">${steps.map(([ok,t,tb])=>`<li class="${ok?'ok':''}"><span class="grow">${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button data-act="tab" data-tab="${tb}">Gå dertil</button>`}</li>`).join('')}</ul>${hasEx?'<p><button class="pbtn primary" data-act="clearExamples">Fjern alle eksempler</button></p>':''}<p><button class="pbtn" data-act="hideSetup">Skjul listen</button></p></div>`:'';
   if($('#planner').classList.contains('sheetmode')){$('#pbody').innerHTML=(tab==='settings'?intro+bk:'')+f();if(tab==='photos'||tab==='people')loadThumbs();return}
@@ -1053,7 +1054,7 @@ async function submitForm(f){
     upsert('people',{name:g('name'),relation:g('relation'),phone:g('phone'),facetime:g('facetime'),photo});
   }
   else if(kind==='msg')S.message={text:g('text'),at:Date.now()};
-  else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';s.partner=g('partner')||'Kirsten';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
+  else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Henrik';s.partner=g('partner')||'Kirsten';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
   editing=null;save();renderPlanner();toast('Gemt');if($('#planner').classList.contains('sheetmode')&&kind!=='settings')closeSheet();
 }
 const DKCITY={'aarhus':['Aarhus',56.1567,10.2108],'århus':['Aarhus',56.1567,10.2108],'københavn':['København',55.6761,12.5683],'kobenhavn':['København',55.6761,12.5683],'odense':['Odense',55.4038,10.4024],'aalborg':['Aalborg',57.0488,9.9217],'ålborg':['Aalborg',57.0488,9.9217],'esbjerg':['Esbjerg',55.4703,8.4519],'randers':['Randers',56.4607,10.0364],'kolding':['Kolding',55.4904,9.4722],'horsens':['Horsens',55.8607,9.8503],'vejle':['Vejle',55.7093,9.5357],'roskilde':['Roskilde',55.6415,12.0803],'herning':['Herning',56.1393,8.9738],'silkeborg':['Silkeborg',56.1697,9.5451],'viborg':['Viborg',56.4532,9.402],'skanderborg':['Skanderborg',56.0343,9.9311],'fredericia':['Fredericia',55.5657,9.7526],'næstved':['Næstved',55.2299,11.7609],'svendborg':['Svendborg',55.0598,10.6068],'hillerød':['Hillerød',55.9267,12.3109],'holstebro':['Holstebro',56.3601,8.6161]};
@@ -1173,7 +1174,7 @@ $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=ch
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms()}});
 
 /* ================= Start ================= */
-$('#startGreet').textContent=`${greeting(new Date().getHours())}, ${S.settings.name}`;
+$('#startGreet').textContent=`${greeting(new Date().getHours())} ${S.settings.name}`;
 if(!S.created)S.created=Date.now();
 applyLayout();save();renderAll();fetchWeather();
 setInterval(()=>fetchWeather(),10*60000);

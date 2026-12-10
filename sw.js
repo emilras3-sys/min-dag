@@ -1,5 +1,5 @@
 // Gemmer appen på iPaden, så den virker uden internet.
-const CACHE='mindag-v21';
+const CACHE='mindag-v22';
 const FILES=['./','./index.html','./manifest.json','./icon-512.png'];
 const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
