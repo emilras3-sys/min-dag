@@ -325,6 +325,12 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
  .person .pa a{flex:1 1 0;min-height:48px;padding:0 10px;min-width:0}
 }
 .pn .pr{display:inline;padding:0;margin-left:4px;font-weight:400;color:var(--muted)}
+
+/* Mors plan i Dagens plan */
+.momsub{margin-top:12px}
+.momnow{display:flex;gap:10px;align-items:flex-start;background:var(--white);border-radius:16px;padding:10px 14px;margin:0 0 10px;font-size:16px;line-height:1.3}.momnow .ic{margin-top:2px}
+.mom{display:flex;gap:10px;align-items:baseline;padding:6px 12px;margin-bottom:6px;border-radius:14px;background:var(--row);font-size:15.5px}
+.mom b{flex:none;font-weight:600;min-width:62px}.mom.past{opacity:.6}
 </style>
 </head>
 <body>
@@ -467,7 +473,11 @@ function resizeImage(file,max=1600){return new Promise((res,rej)=>{const img=new
 
 /* ================= Regler for dage ================= */
 function tasksFor(d){const k=dkey(d),w=isoDow(d);return S.tasks.filter(t=>t.repeat==='daily'||(t.repeat==='weekdays'&&w<=5)||(t.repeat==='days'&&(t.days||[]).includes(w))||(t.repeat==='once'&&t.date===k)).sort(byTime)}
-function apptsFor(d){const k=dkey(d),w=isoDow(d);return S.appts.filter(a=>a.repeat==='weekly'?(k>=a.date&&isoDow(fromKey(a.date))===w&&!(a.skip||[]).includes(k)):a.date===k).sort(byTime)}
+function apptsAll(d){const k=dkey(d),w=isoDow(d);return S.appts.filter(a=>a.repeat==='weekly'?(k>=a.date&&isoDow(fromKey(a.date))===w&&!(a.skip||[]).includes(k)):a.date===k).sort(byTime)}
+function apptsFor(d){return apptsAll(d).filter(a=>a.who!=='mor')}
+function momFor(d){return apptsAll(d).filter(a=>a.who==='mor')}
+function momLine(a){const t=a.title.trim(),n=momName();return /^(til|på|hos|i|ude|ved|ovre|hjemme)(?=\s|$)/i.test(t)?`${n} er ${t.charAt(0).toLowerCase()+t.slice(1)} lige nu.`:`${n} er ikke hjemme lige nu: ${t}.`}
+function momName(){return (S.settings&&S.settings.partner)||'Kirsten'}
 function nextWeekly(a){let d=fromKey(a.date);const t=new Date();if(d<addDays(t,0))d=nextIsoDow(t,isoDow(d));while((a.skip||[]).includes(dkey(d)))d=addDays(d,7);return d}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
 const holCache={};
@@ -581,8 +591,14 @@ function renderPlan(){
     const isNext=!past&&!nextDone&&!!a.time;if(isNext)nextDone=true;
     h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
   }
+  const MO=momFor(n),away=MO.find(a=>a.time&&a.time<=now&&(a.until?now<a.until:hm(new Date(n.getTime()-60*60000))<a.time));
+  if(away)h=h.replace('</h2>',`</h2><div class="momnow">${ic('user')} <span><b>${esc(momLine(away))}</b>${away.until?` Hun er hjemme igen kl. ${esc(away.until)}.`:''}</span></div>`);
+  const MO2=MO.filter(a=>a!==away);
+  if(MO2.length){h+=`<div class="sub momsub">${ic('user')} ${esc(momName())} i dag</div>`;
+    for(const a of MO2){const past=a.time&&hm(new Date(n.getTime()-60*60000))>a.time;
+      h+=`<div class="mom ${past?'past':''}"><b>${a.time?esc(a.time)+(a.until?'–'+esc(a.until):''):'Hele dagen'}</b><span>${esc(a.title)}${a.where?` · ${esc(a.where)}`:''}${a.note?` · ${esc(a.note)}`:''}</span></div>`}}
   let soon='';
-  for(let i=1;i<=4;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
+  for(let i=1;i<=(MO2.length?2:MO.length?3:4);i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
     const items=[...A2.map(a=>`${a.time?esc(a.time)+' ':''}${esc(a.title)}`),...E2.map(e=>e.icon+' '+esc(e.text))];
     soon+=`<div class="soonday"><b>${dayLabel(i,d)}</b><span>${items.length?items.join(' · '):'Ingen aftaler'}</span></div>`}
   h+=`<div class="soon">${soon}</div>`;
@@ -677,6 +693,7 @@ function openWeek(){
     h+=`<div class="wday ${i===0?'today':''}"><h3>${dayLabel(i,d)} <span>${i<2?DAYS[d.getDay()]+' ':''}${d.getDate()}. ${MONTHS[d.getMonth()]}</span></h3>`;
     for(const e of E)h+=`<div class="it">${e.icon} <strong>${esc(e.text)}</strong></div>`;
     for(const a of A)h+=`<div class="it"><b>${a.time?esc(a.time):''}</b> ${esc(a.title)}${a.where?` · ${esc(a.where)}`:''}</div>`;
+    for(const a of momFor(d))h+=`<div class="it" style="color:#4b4943"><b>${a.time?esc(a.time):''}</b> ${esc(momName())}: ${esc(a.title)}${a.where?` · ${esc(a.where)}`:''}</div>`;
     for(const x of X)h+=`<div class="it"><b>${x.time?esc(x.time):''}</b> ${esc(x.icon||'')} ${esc(x.title)}</div>`;
     if(!A.length&&!E.length&&!X.length)h+='<div class="none">Ingen aftaler</div>';
     h+='</div>';
@@ -785,10 +802,11 @@ function pTasks(){
   return h+'</ul>'+ur;
 }
 function pAppts(){
-  const a=cur('appts',{title:'',date:dkey(new Date()),time:'',where:'',note:'',repeat:'none'});
+  const a=cur('appts',{title:'',date:dkey(new Date()),time:'',where:'',note:'',repeat:'none',who:''});
   let h=`<form class="pform" id="f" data-kind="appts"><h2 style="margin-top:0">${editing?'Ret aftale':'Ny aftale'}</h2>
-  <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label></div>
-  <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Klokkeslæt<input type="time" name="time" value="${esc(a.time)}"></label>
+  <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label><label>Hvis plan?<select name="who">${opt('','Fars aftale',a.who||'')}${opt('mor',momName()+'s plan (vises for sig)',a.who||'')}</select></label></div>
+  <div class="hint" style="margin-top:0">${esc(momName())}s planer vises for sig selv i Dagens plan, så far kan se, hvorfor hun ikke er hjemme. Skriv fx "på arbejde" eller "til yoga", og udfyld "Til kl.", så står der "${esc(momName())} er på arbejde lige nu. Hun er hjemme igen kl. 16."</div>
+  <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Klokkeslæt<input type="time" name="time" value="${esc(a.time)}"></label><label>Til kl. (fx hjemme igen)<input type="time" name="until" value="${esc(a.until||'')}"></label>
   <label>Gentag<select name="repeat">${opt('none','Kun denne dag',a.repeat)}${opt('weekly','Hver uge på denne ugedag',a.repeat)}</select></label></div>
   <div class="row"><label>Hvor?<input name="where" value="${esc(a.where)}" placeholder="Fx Lægehuset, Torvet 3"></label><label>Husk (valgfrit)<input name="note" value="${esc(a.note)}" placeholder="Fx Tag sundhedskortet med"></label></div>
   ${formBtns()}</form><div class="hint">Tip: Skal far have en alarm før en aftale (fx "Tag jakken på, du skal til lægen"), så opret også en opgave "Kun én dag" med alarm.</div><h2>Kommende aftaler</h2><ul class="plist">`;
@@ -796,7 +814,7 @@ function pAppts(){
   const L=S.appts.filter(x=>x.repeat==='weekly'||x.date>=today).sort((x,y)=>(x.repeat==='weekly'?'0':x.date+x.time).localeCompare(y.repeat==='weekly'?'0':y.date+y.time));
   if(!L.length)h+='<li>Ingen aftaler.</li>';
   for(const x of L){const nx=x.repeat==='weekly'?nextWeekly(x):null,sk=(x.skip||[]).filter(k=>k>=today);
-    h+=`<li><span class="grow"><b>${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]+' · næste gang '+fmtShort(nx):cap(fmtShort(fromKey(x.date)))}${x.time?' kl. '+x.time:''}${x.where?' · '+esc(x.where):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
+    h+=`<li><span class="grow"><b>${x.who==='mor'?esc(momName())+': ':''}${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]+' · næste gang '+fmtShort(nx):cap(fmtShort(fromKey(x.date)))}${x.time?' kl. '+x.time:''}${x.where?' · '+esc(x.where):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
   const old=S.appts.filter(x=>x.repeat!=='weekly'&&x.date<today).length;
   return h+'</ul>'+(old?`<p><button class="pbtn" data-act="clearOldAppts">Ryd ${old} gamle aftaler</button></p>`:'');
 }
@@ -834,7 +852,7 @@ function pMsg(){
 function pSettings(){
   const s=S.settings;
   return `<form class="pform" id="f" data-kind="settings"><h2 style="margin-top:0">Indstillinger</h2>
-  <div class="row"><label>Hvad skal forsiden kalde ham?<input name="name" value="${esc(s.name)}" placeholder="Fx Far eller hans fornavn"></label><label>Kode til planlægning<input name="pin" inputmode="numeric" value="${esc(s.pin)}"></label></div>
+  <div class="row"><label>Hvad skal forsiden kalde ham?<input name="name" value="${esc(s.name)}" placeholder="Fx Far eller hans fornavn"></label><label>Kode til planlægning<input name="pin" inputmode="numeric" value="${esc(s.pin)}"></label><label>Hans kones navn (til hendes planer)<input name="partner" value="${esc(s.partner||'Kirsten')}" placeholder="Fx Kirsten"></label></div>
   <div class="row"><label class="chk"><input type="checkbox" name="speak" ${chk(s.speak)}> 🔈 Læs påmindelser højt</label><label class="chk"><input type="checkbox" name="night" ${chk(s.night)}> 🌙 Mørke farver om natten (kl. 22-06)</label><label class="chk"><input type="checkbox" name="weather" ${chk(s.weather)}> Vis vejret</label></div>
   <div class="row"><label>By til vejret<input name="city" value="${esc(s.city)}" placeholder="Fx Aarhus"></label><button type="button" data-act="findCity">Find byen</button></div>
   <div class="row"><button class="primary" type="submit">💾 Gem</button><button type="button" data-act="testAlarm">🔔 Prøv en alarm</button></div></form>
@@ -858,7 +876,7 @@ async function submitForm(f){
     if(repeat==='days'&&!days.length){alert('Vælg mindst én ugedag.');return}
     if(fd.get('alarm')&&!g('time')){alert('En alarm kræver et klokkeslæt.');return}
     upsert('tasks',{icon:g('icon'),title:g('title'),time:g('time'),repeat,days,date:g('date'),alarm:!!fd.get('alarm'),med:!!fd.get('med')});
-  }else if(kind==='appts')upsert('appts',{title:g('title'),date:g('date'),time:g('time'),where:g('where'),note:g('note'),repeat:g('repeat')});
+  }else if(kind==='appts')upsert('appts',{title:g('title'),date:g('date'),time:g('time'),where:g('where'),note:g('note'),repeat:g('repeat'),who:g('who')||'',until:g('until')});
   else if(kind==='special')upsert('special',{name:g('name'),date:g('date'),type:g('type'),showAge:!!fd.get('showAge')});
   else if(kind==='people'){
     const file=fd.get('photoFile');let photo=isEdit?(S.people.find(x=>x.id===editing.id)||{}).photo||'':'';
@@ -866,7 +884,7 @@ async function submitForm(f){
     upsert('people',{name:g('name'),relation:g('relation'),phone:g('phone'),facetime:g('facetime'),photo});
   }
   else if(kind==='msg')S.message={text:g('text'),at:Date.now()};
-  else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
+  else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';s.partner=g('partner')||'Kirsten';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
   editing=null;save();renderPlanner();toast('Gemt');
 }
 async function findCity(name,silent){
