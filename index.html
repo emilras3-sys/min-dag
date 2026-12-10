@@ -240,8 +240,8 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
 }
 @media (min-width:760px) and (min-height:600px) and (orientation:portrait){
  .grid{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"c1 c1" "c2 c3" "people people"}
- .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto;gap:14px}
- #wClock{grid-column:1;grid-row:1}#wPhoto{grid-column:2;grid-row:1;min-height:200px!important}
+ .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto auto;gap:14px}
+ #wClock{grid-column:1;grid-row:1}#wMom{grid-column:1;grid-row:2}#wPhoto{grid-column:2;grid-row:1/3;min-height:200px!important}
  .person{min-width:0}.person .pr{display:none}.person .pa a.ft{display:none}
 }
 
@@ -328,6 +328,7 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 
 /* Mors plan i Dagens plan */
 .momsub{margin-top:12px}
+#wMom{background:var(--sage)}#wMom h2{margin-bottom:6px}.momtxt{font-size:17px;line-height:1.35}
 .momnow{display:flex;gap:10px;align-items:flex-start;background:var(--white);border-radius:16px;padding:10px 14px;margin:0 0 10px;font-size:16px;line-height:1.3}.momnow .ic{margin-top:2px}
 .mom{display:flex;gap:10px;align-items:baseline;padding:6px 12px;margin-bottom:6px;border-radius:14px;background:var(--row);font-size:15.5px}
 .mom b{flex:none;font-weight:600;min-width:62px}.mom.past{opacity:.6}
@@ -337,6 +338,7 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 
 <main id="home" class="grid">
   <div class="col c1"><section class="w" id="wClock"></section>
+  <section class="w" id="wMom" hidden></section>
   <section class="w" id="wPhoto"></section></div>
   <div class="col c2"><section class="w" id="wTodo"></section></div>
   <div class="col c3"><section class="w" id="wPlan"></section>
@@ -477,6 +479,7 @@ function apptsAll(d){const k=dkey(d),w=isoDow(d);return S.appts.filter(a=>a.repe
 function apptsFor(d){return apptsAll(d).filter(a=>a.who!=='mor')}
 function momFor(d){return apptsAll(d).filter(a=>a.who==='mor')}
 function momLine(a){const t=a.title.trim(),n=momName();return /^(til|på|hos|i|ude|ved|ovre|hjemme)(?=\s|$)/i.test(t)?`${n} er ${t.charAt(0).toLowerCase()+t.slice(1)} lige nu.`:`${n} er ikke hjemme lige nu: ${t}.`}
+function momGo(a){const t=a.title.trim(),l=t.charAt(0).toLowerCase()+t.slice(1);return /^(til|på|hos|i|ud|ned|over|ovre|hen)(?=\s|$)/i.test(t)?'skal hun '+l:'har hun '+l}
 function momName(){return (S.settings&&S.settings.partner)||'Kirsten'}
 function nextWeekly(a){let d=fromKey(a.date);const t=new Date();if(d<addDays(t,0))d=nextIsoDow(t,isoDow(d));while((a.skip||[]).includes(dkey(d)))d=addDays(d,7);return d}
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
@@ -591,19 +594,25 @@ function renderPlan(){
     const isNext=!past&&!nextDone&&!!a.time;if(isNext)nextDone=true;
     h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
   }
-  const MO=momFor(n),away=MO.find(a=>a.time&&a.time<=now&&(a.until?now<a.until:hm(new Date(n.getTime()-60*60000))<a.time));
-  if(away)h=h.replace('</h2>',`</h2><div class="momnow">${ic('user')} <span><b>${esc(momLine(away))}</b>${away.until?` Hun er hjemme igen kl. ${esc(away.until)}.`:''}</span></div>`);
-  const MO2=MO.filter(a=>a!==away);
-  if(MO2.length){h+=`<div class="sub momsub">${ic('user')} ${esc(momName())} i dag</div>`;
-    for(const a of MO2){const past=a.time&&hm(new Date(n.getTime()-60*60000))>a.time;
-      h+=`<div class="mom ${past?'past':''}"><b>${a.time?esc(a.time)+(a.until?'–'+esc(a.until):''):'Hele dagen'}</b><span>${esc(a.title)}${a.where?` · ${esc(a.where)}`:''}${a.note?` · ${esc(a.note)}`:''}</span></div>`}}
   let soon='';
-  for(let i=1;i<=(MO2.length?2:MO.length?3:4);i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
+  for(let i=1;i<=4;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
     const items=[...A2.map(a=>`${a.time?esc(a.time)+' ':''}${esc(a.title)}`),...E2.map(e=>e.icon+' '+esc(e.text))];
     soon+=`<div class="soonday"><b>${dayLabel(i,d)}</b><span>${items.length?items.join(' · '):'Ingen aftaler'}</span></div>`}
   h+=`<div class="soon">${soon}</div>`;
   h+=`<button class="bigbtn" data-act="openWeek">Se hele ugen ${ic('arrow')}</button>`;
   $('#wPlan').innerHTML=h;
+  renderMom();
+}
+function renderMom(){
+  const el=$('#wMom');if(!el)return;const n=new Date(),now=hm(n),MO=momFor(n),N=esc(momName());
+  const away=MO.find(a=>a.time&&a.time<=now&&(a.until?now<a.until:hm(new Date(n.getTime()-60*60000))<a.time));
+  const next=MO.find(a=>a.time&&a.time>now);
+  if(!away&&!next){el.hidden=true;return}
+  el.hidden=false;
+  let h=`<h2>${ic('user',1)} Hvor er ${N}?</h2>`;
+  if(away)h+=`<div class="momtxt"><b>${esc(momLine(away))}</b>${away.until?` Hun er hjemme igen kl. ${esc(away.until)}.`:''}</div>`;
+  else h+=`<div class="momtxt"><b>${N} er hjemme nu.</b> Kl. ${esc(next.time)} ${esc(momGo(next))}${next.until?` til kl. ${esc(next.until)}`:''}.</div>`;
+  el.innerHTML=h;
 }
 function renderDays(){
   if(!$('#wDays'))return; // Mærkedage vises nu i Dagens plan
@@ -805,7 +814,7 @@ function pAppts(){
   const a=cur('appts',{title:'',date:dkey(new Date()),time:'',where:'',note:'',repeat:'none',who:''});
   let h=`<form class="pform" id="f" data-kind="appts"><h2 style="margin-top:0">${editing?'Ret aftale':'Ny aftale'}</h2>
   <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label><label>Hvis plan?<select name="who">${opt('','Fars aftale',a.who||'')}${opt('mor',momName()+'s plan (vises for sig)',a.who||'')}</select></label></div>
-  <div class="hint" style="margin-top:0">${esc(momName())}s planer vises for sig selv i Dagens plan, så far kan se, hvorfor hun ikke er hjemme. Skriv fx "på arbejde" eller "til yoga", og udfyld "Til kl.", så står der "${esc(momName())} er på arbejde lige nu. Hun er hjemme igen kl. 16."</div>
+  <div class="hint" style="margin-top:0">${esc(momName())}s planer vises ikke som fars aftaler. I stedet står der et lille kort "Hvor er ${esc(momName())}?" på forsiden, så far kan se, hvorfor hun ikke er hjemme. Skriv fx "på arbejde" eller "til yoga", og udfyld "Til kl.", så står der "${esc(momName())} er på arbejde lige nu. Hun er hjemme igen kl. 16."</div>
   <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Klokkeslæt<input type="time" name="time" value="${esc(a.time)}"></label><label>Til kl. (fx hjemme igen)<input type="time" name="until" value="${esc(a.until||'')}"></label>
   <label>Gentag<select name="repeat">${opt('none','Kun denne dag',a.repeat)}${opt('weekly','Hver uge på denne ugedag',a.repeat)}</select></label></div>
   <div class="row"><label>Hvor?<input name="where" value="${esc(a.where)}" placeholder="Fx Lægehuset, Torvet 3"></label><label>Husk (valgfrit)<input name="note" value="${esc(a.note)}" placeholder="Fx Tag sundhedskortet med"></label></div>
