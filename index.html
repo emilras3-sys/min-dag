@@ -354,7 +354,8 @@ body.editmode .w h2 small{display:none}
 body.editmode .w{padding-top:56px!important}body.editmode #wPhoto{padding-top:0!important}body.editmode #wPeople{padding-top:52px!important}
 .ebox{top:9px;right:10px;left:10px;justify-content:flex-end}
 .edrag{touch-action:none;cursor:grab}
-.w.dragging{opacity:.75;transform:scale(.97);box-shadow:0 20px 50px rgba(0,0,0,.25);outline:3px solid #1f1f1d!important;transition:transform .1s}
+.w.dragging{background:transparent!important;box-shadow:none!important;outline:3px dashed rgba(31,31,29,.55)!important;outline-offset:-3px}.w.dragging>*{visibility:hidden}
+.ghost{position:fixed!important;z-index:200;margin:0;opacity:.72;pointer-events:none;transform:rotate(1.5deg) scale(1.02);box-shadow:0 24px 60px rgba(0,0,0,.3)!important;overflow:hidden;border-radius:26px}
 body.isdragging{-webkit-user-select:none;user-select:none}
 body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;border-radius:28px}
 .col{min-height:60px}
@@ -795,20 +796,23 @@ function applyLayout(){
 }
 function paintCards(){for(const id of CARDS){const el=document.getElementById(id);if(!el)continue;const c=(S.colors||{})[id];el.style.background=c?`var(--${c})`:''}}
 function saveLayout(){S.layout={};for(const c of ['c1','c2','c3'])S.layout[c]=[...document.querySelectorAll('.'+c+' > .w')].map(e=>e.id);save()}
-let dragEl=null;
+let dragEl=null,ghost=null,gdx=0,gdy=0;
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('.edrag');if(!h||!editMode)return;
   dragEl=h.closest('.w');if(!dragEl)return;e.preventDefault();plannerActive=Date.now();
+  const r=dragEl.getBoundingClientRect();gdx=e.clientX-r.left;gdy=e.clientY-r.top;
+  ghost=dragEl.cloneNode(true);ghost.removeAttribute('id');ghost.classList.add('ghost');Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',background:getComputedStyle(dragEl).backgroundColor});document.body.appendChild(ghost);
   dragEl.classList.add('dragging');document.body.classList.add('isdragging');try{h.setPointerCapture(e.pointerId)}catch(_){}
 });
 document.addEventListener('pointermove',e=>{
   if(!dragEl)return;e.preventDefault();
+  if(ghost){ghost.style.left=(e.clientX-gdx)+'px';ghost.style.top=(e.clientY-gdy)+'px'}
   const under=document.elementFromPoint(e.clientX,e.clientY);const col=under&&under.closest('.col');if(!col)return;
   const cards=[...col.children].filter(c=>c!==dragEl&&c.classList.contains('w')&&!c.hidden);
   const before=cards.find(c=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2});
   if(before?dragEl.nextElementSibling!==before||dragEl.parentNode!==col:col.lastElementChild!==dragEl)col.insertBefore(dragEl,before||null);
 },{passive:false});
-function endDrag(){if(!dragEl)return;dragEl.classList.remove('dragging');document.body.classList.remove('isdragging');dragEl=null;saveLayout()}
+function endDrag(){if(ghost){ghost.remove();ghost=null}if(!dragEl)return;dragEl.classList.remove('dragging');document.body.classList.remove('isdragging');dragEl=null;saveLayout()}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 /* ================= Overlays til far ================= */
