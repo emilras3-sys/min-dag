@@ -774,7 +774,7 @@ let wakeLock=null;
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 
 /* ================= Planlægning ================= */
-const TABS=[['tasks','✅ Opgaver og medicin'],['appts','📅 Aftaler'],['special','🎂 Mærkedage'],['photos','📷 Billeder'],['people','👪 Hvem er hvem'],['msg','💌 Besked'],['settings','⚙︎ Indstillinger']];
+const TABS=[['tasks','✅ Opgaver og medicin'],['appts','📅 Aftaler'],['mom','🏠 Hvor er Kirsten?'],['special','🎂 Mærkedage'],['photos','📷 Billeder'],['people','👪 Hvem er hvem'],['msg','💌 Besked'],['settings','⚙︎ Indstillinger']];
 let tab='tasks',editing=null;
 const opt=(v,l,cur)=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`;
 const chk=(b)=>b?'checked':'';
@@ -782,8 +782,8 @@ function openPlanner(){$('#planner').hidden=false;$('#home').setAttribute('aria-
 function closePlanner(){$('#planner').hidden=true;$('#home').removeAttribute('aria-hidden');editing=null;renderAll()}
 function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2200)}
 function renderPlanner(){
-  $('#ptabs').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
-  const f={tasks:pTasks,appts:pAppts,special:pSpecial,photos:pPhotos,people:pPeople,msg:pMsg,settings:pSettings}[tab];
+  $('#ptabs').innerHTML=TABS.map(([k,l])=>[k,k==='mom'?'🏠 Hvor er '+momName()+'?':l]).map(([k,l])=>`<button class="${k===tab?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('');
+  const f={tasks:pTasks,appts:pAppts,mom:pMom,special:pSpecial,photos:pPhotos,people:pPeople,msg:pMsg,settings:pSettings}[tab];
   const tm=addDays(new Date(),1),tmA=apptsFor(tm);
   const bk=backupDue()&&tab!=='settings'?`<div class="banner">💾 ${backupStatus()} Tag en ny, så intet går tabt. <button class="pbtn" data-act="tab" data-tab="settings">Tag sikkerhedskopi</button></div>`:'';
   const hasEx=S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
@@ -831,19 +831,33 @@ function pTasks(){
 function pAppts(){
   const a=cur('appts',{title:'',date:dkey(new Date()),time:'',where:'',note:'',repeat:'none',who:''});
   let h=`<form class="pform" id="f" data-kind="appts"><h2 style="margin-top:0">${editing?'Ret aftale':'Ny aftale'}</h2>
-  <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label><label>Hvis plan?<select name="who">${opt('','Fars aftale',a.who||'')}${opt('mor',momName()+'s plan (vises for sig)',a.who||'')}</select></label></div>
-  <div class="hint" style="margin-top:0">${esc(momName())}s planer vises ikke som fars aftaler. I stedet står der et lille kort "Hvor er ${esc(momName())}?" på forsiden, så far kan se, hvorfor hun ikke er hjemme. Skriv fx "på arbejde" eller "til yoga", og udfyld "Til kl.", så står der "${esc(momName())} er på arbejde lige nu. Hun er hjemme igen kl. 16."</div>
+  <div class="row"><label style="flex:3 1 260px">Hvad skal der ske?<input name="title" required value="${esc(a.title)}" placeholder="Fx Frisør"></label></div>
   <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Klokkeslæt<input type="time" name="time" value="${esc(a.time)}"></label><label>Til kl. (fx hjemme igen)<input type="time" name="until" value="${esc(a.until||'')}"></label>
   <label>Gentag<select name="repeat">${opt('none','Kun denne dag',a.repeat)}${opt('weekly','Hver uge på denne ugedag',a.repeat)}</select></label></div>
   <div class="row"><label>Hvor?<input name="where" value="${esc(a.where)}" placeholder="Fx Lægehuset, Torvet 3"></label><label>Husk (valgfrit)<input name="note" value="${esc(a.note)}" placeholder="Fx Tag sundhedskortet med"></label></div>
   ${formBtns()}</form><div class="hint">Tip: Skal far have en alarm før en aftale (fx "Tag jakken på, du skal til lægen"), så opret også en opgave "Kun én dag" med alarm.</div><h2>Kommende aftaler</h2><ul class="plist">`;
   const today=dkey(new Date());
-  const L=S.appts.filter(x=>x.repeat==='weekly'||x.date>=today).sort((x,y)=>(x.repeat==='weekly'?'0':x.date+x.time).localeCompare(y.repeat==='weekly'?'0':y.date+y.time));
+  const L=S.appts.filter(x=>x.who!=='mor'&&(x.repeat==='weekly'||x.date>=today)).sort((x,y)=>(x.repeat==='weekly'?'0':x.date+x.time).localeCompare(y.repeat==='weekly'?'0':y.date+y.time));
   if(!L.length)h+='<li>Ingen aftaler.</li>';
   for(const x of L){const nx=x.repeat==='weekly'?nextWeekly(x):null,sk=(x.skip||[]).filter(k=>k>=today);
-    h+=`<li><span class="grow"><b>${x.who==='mor'?esc(momName())+': ':''}${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]+' · næste gang '+fmtShort(nx):cap(fmtShort(fromKey(x.date)))}${x.time?' kl. '+x.time:''}${x.where?' · '+esc(x.where):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
+    h+=`<li><span class="grow"><b>${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]+' · næste gang '+fmtShort(nx):cap(fmtShort(fromKey(x.date)))}${x.time?' kl. '+x.time:''}${x.where?' · '+esc(x.where):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
   const old=S.appts.filter(x=>x.repeat!=='weekly'&&x.date<today).length;
   return h+'</ul>'+(old?`<p><button class="pbtn" data-act="clearOldAppts">Ryd ${old} gamle aftaler</button></p>`:'');
+}
+function pMom(){
+  const N=esc(momName()),a=cur('appts',{title:'',date:dkey(new Date()),time:'',until:'',repeat:'none'});
+  let h=`<form class="pform" id="f" data-kind="mom"><h2 style="margin-top:0">${editing?'Ret':'Hvor er'} ${N}${editing?'s plan':'?'}</h2>
+  <p style="margin-top:0">Skriv her, når ${N} ikke er hjemme. Så står der på forsiden fx <b>"${N} er på arbejde lige nu. Hun er hjemme igen kl. 16."</b></p>
+  <div class="row"><label style="flex:3 1 260px">Hvor er hun?<input name="title" required value="${esc(a.title)}" placeholder="Fx på arbejde, til yoga, hos veninden"></label></div>
+  <div class="row"><label>Dato<input type="date" name="date" required value="${esc(a.date)}"></label><label>Tager af sted kl.<input type="time" name="time" required value="${esc(a.time)}"></label><label>Hjemme igen kl.<input type="time" name="until" required value="${esc(a.until||'')}"></label></div>
+  <div class="row"><label>Gentag<select name="repeat">${opt('none','Kun denne dag',a.repeat)}${opt('weekly','Hver uge på denne ugedag',a.repeat)}</select></label></div>
+  ${formBtns()}</form><div class="hint">Tip: Faste ting som arbejde lægges ind én gang pr. ugedag med "Hver uge". Skriv "på arbejde" eller "til yoga", så lyder sætningen rigtig.</div><h2>${N}s planer</h2><ul class="plist">`;
+  const today=dkey(new Date());
+  const L=S.appts.filter(x=>x.who==='mor'&&(x.repeat==='weekly'||x.date>=today)).sort((x,y)=>(x.repeat==='weekly'?'0'+isoDow(fromKey(x.date))+x.time:x.date+x.time).localeCompare(y.repeat==='weekly'?'0'+isoDow(fromKey(y.date))+y.time:y.date+y.time));
+  if(!L.length)h+='<li>Ingen planer endnu.</li>';
+  for(const x of L){const nx=x.repeat==='weekly'?nextWeekly(x):null,sk=(x.skip||[]).filter(k=>k>=today);
+    h+=`<li><span class="grow"><b>${esc(x.title)}</b><br><span class="meta">${x.repeat==='weekly'?'Hver '+DAYS[fromKey(x.date).getDay()]:cap(fmtShort(fromKey(x.date)))} kl. ${esc(x.time||'')}${x.until?'–'+esc(x.until):''}${sk.length?'<br>Aflyst: '+sk.map(k=>fmtShort(fromKey(k))).join(', '):''}</span></span>${x.repeat==='weekly'?`<button data-act="skipNext" data-id="${x.id}">Aflys ${esc(fmtShort(nx))}</button>${sk.length?`<button data-act="unskip" data-id="${x.id}">Fortryd aflysning</button>`:''}`:''}${itemBtns(x.id)}</li>`}
+  return h+'</ul>';
 }
 function pSpecial(){
   const s=cur('special',{name:'',date:'',type:'birthday',showAge:true});
@@ -904,7 +918,8 @@ async function submitForm(f){
     if(repeat==='days'&&!days.length){alert('Vælg mindst én ugedag.');return}
     if(fd.get('alarm')&&!g('time')){alert('En alarm kræver et klokkeslæt.');return}
     upsert('tasks',{icon:g('icon'),title:g('title'),time:g('time'),repeat,days,date:g('date'),alarm:!!fd.get('alarm'),med:!!fd.get('med')});
-  }else if(kind==='appts')upsert('appts',{title:g('title'),date:g('date'),time:g('time'),where:g('where'),note:g('note'),repeat:g('repeat'),who:g('who')||'',until:g('until')});
+  }else if(kind==='appts')upsert('appts',{title:g('title'),date:g('date'),time:g('time'),where:g('where'),note:g('note'),repeat:g('repeat'),who:'',until:g('until')});
+  else if(kind==='mom'){if(g('until')&&g('time')&&g('until')<=g('time')){alert('"Hjemme igen kl." skal være efter "Tager af sted kl.".');return}upsert('appts',{title:g('title'),date:g('date'),time:g('time'),until:g('until'),repeat:g('repeat'),who:'mor',where:'',note:''})}
   else if(kind==='special')upsert('special',{name:g('name'),date:g('date'),type:g('type'),showAge:!!fd.get('showAge')});
   else if(kind==='people'){
     const file=fd.get('photoFile');let photo=isEdit?(S.people.find(x=>x.id===editing.id)||{}).photo||'':'';
@@ -984,7 +999,7 @@ document.addEventListener('click',async e=>{
     case 'edit':editing={tab,id};renderPlanner();$('#planner').scrollTop=0;break;
     case 'cancelEdit':editing=null;renderPlanner();break;
     case 'del':{
-      const list={tasks:'tasks',appts:'appts',special:'special',photos:'photos',people:'people'}[tab];
+      const list={tasks:'tasks',appts:'appts',mom:'appts',special:'special',photos:'photos',people:'people'}[tab];
       const item=S[list].find(x=>x.id===id);if(!item||!confirm('Slet "'+(item.title||item.name||item.what||item.caption||'billedet')+'"?'))return;
       if(list==='photos')await pDel(id);if(list==='people'&&item.photo)await pDel(item.photo);
       S[list]=S[list].filter(x=>x.id!==id);save();dayPhotoId=null;renderPlanner();break}
