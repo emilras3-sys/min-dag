@@ -241,7 +241,7 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
 @media (min-width:760px) and (min-height:600px) and (orientation:portrait){
  .grid{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"c1 c1" "c2 c3" "people people"}
  .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-auto-flow:row dense;gap:14px;align-content:start}
- .c1>#wPhoto{grid-column:2;grid-row:1/span 2;min-height:200px!important}.c1>.w:not(#wPhoto){grid-column:1}
+ .c1>#wPhoto{grid-column:2;grid-row:1/span 2;min-height:200px!important}.c1>.w:not(#wPhoto){grid-column:1;grid-row:auto}
  .person{min-width:0}.person .pr{display:none}.person .pa a.ft{display:none}
 }
 
@@ -358,6 +358,14 @@ body.editmode .w{padding-top:56px!important}body.editmode #wPhoto{padding-top:0!
 body.isdragging{-webkit-user-select:none;user-select:none}
 body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;border-radius:28px}
 .col{min-height:60px}
+
+.pfields{display:flex;flex-direction:column;gap:6px}.prow{display:flex;gap:6px}
+#wPhoto .cap b{font-weight:600}#wPhoto .cap span{font-weight:400;font-size:.9em}
+#ovShow .scap b{display:block;font-size:30px}#ovShow #showCap{max-width:900px;line-height:1.35;flex:none}
+#ovShow{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))}#ovShow #showTop{flex:none;min-height:0;font-size:18px;padding:6px}
+#ovShow img{flex:1 1 0;min-height:0;width:calc(100% - 40px);max-width:calc(100% - 40px);max-height:none;object-fit:contain;border-radius:0}
+#ovShow .sbar{flex:none}
+#wPhoto .cap span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -471,12 +479,37 @@ function exampleData(){
     message:{text:'Godmorgen! Jeg er på arbejde og kommer hjem klokken 16. Kærlig hilsen Kirsten',at:Date.now(),ex:1}
   };
 }
+
+function photoText(p){const head=[p.place,p.year].filter(Boolean).map(esc).join(', ');return (head?`<b>${head}</b>`:'')+(head&&p.caption?'<br>':'')+(p.caption?`<span>${esc(p.caption)}</span>`:'')}
+function exampleImage(){
+  const c=document.createElement('canvas');c.width=1200;c.height=800;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'#7fb4dc');g.addColorStop(1,'#f6dcb4');x.fillStyle=g;x.fillRect(0,0,1200,440);
+  x.fillStyle='#fff3c4';x.beginPath();x.arc(860,250,70,0,7);x.fill();x.fillStyle='rgba(255,243,196,.35)';x.beginPath();x.arc(860,250,110,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,.8)';for(const [cx,cy,r] of [[220,140,46],[270,128,58],[330,142,44],[620,90,34],[660,82,44],[700,94,32]]){x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
+  g=x.createLinearGradient(0,430,0,560);g.addColorStop(0,'#4f8fb5');g.addColorStop(1,'#8cc0cf');x.fillStyle=g;x.fillRect(0,430,1200,140);
+  x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=4;for(let i=0;i<14;i++){const y=455+i*8,o=(i*97)%300;x.beginPath();x.moveTo(o,y);x.lineTo(o+120,y);x.moveTo(o+520,y+3);x.lineTo(o+600,y+3);x.stroke()}
+  x.fillStyle='#ead2a5';x.beginPath();x.moveTo(0,560);x.bezierCurveTo(300,540,700,585,1200,550);x.lineTo(1200,800);x.lineTo(0,800);x.fill();
+  x.fillStyle='#d9bd88';x.beginPath();x.moveTo(0,640);x.bezierCurveTo(250,600,420,690,700,650);x.bezierCurveTo(900,620,1050,660,1200,630);x.lineTo(1200,800);x.lineTo(0,800);x.fill();
+  x.strokeStyle='#7e8f55';x.lineWidth=3;for(let i=0;i<60;i++){const bx=30+i*19+(i%3)*5,by=650+((i*37)%40);x.beginPath();x.moveTo(bx,by);x.quadraticCurveTo(bx+6,by-30,bx+14,by-48);x.stroke()}
+  // badehus
+  x.fillStyle='#fbf7ee';x.fillRect(150,470,150,120);x.fillStyle='#c9473d';for(let i=0;i<5;i++)x.fillRect(150+i*32,470,14,120);
+  x.fillStyle='#8a2a20';x.beginPath();x.moveTo(135,472);x.lineTo(225,420);x.lineTo(315,472);x.fill();x.fillStyle='#3d3b37';x.fillRect(205,530,36,60);
+  // flag
+  x.fillStyle='#5b5b56';x.fillRect(372,380,5,215);x.fillStyle='#c8102e';x.fillRect(377,384,70,46);x.fillStyle='#fff';x.fillRect(377,402,70,9);x.fillRect(398,384,9,46);
+  // parasol og spand
+  x.fillStyle='#6c5a3e';x.fillRect(838,560,6,120);x.fillStyle='#f2c14e';x.beginPath();x.moveTo(740,575);x.quadraticCurveTo(841,480,942,575);x.fill();x.fillStyle='#e07a5f';x.beginPath();x.moveTo(790,575);x.quadraticCurveTo(841,505,892,575);x.fill();
+  x.fillStyle='#3d8fb5';x.beginPath();x.moveTo(960,700);x.lineTo(1010,700);x.lineTo(1000,750);x.lineTo(970,750);x.fill();
+  // måger
+  x.strokeStyle='#3d3b37';x.lineWidth=3;for(const [mx,my] of [[520,200],[570,170],[1000,150]]){x.beginPath();x.moveTo(mx-18,my);x.quadraticCurveTo(mx-9,my-10,mx,my);x.quadraticCurveTo(mx+9,my-10,mx+18,my);x.stroke()}
+  return c.toDataURL('image/jpeg',.86);
+}
+async function loadExamplePhoto(){if(S.photos.some(p=>p.ex))return;try{const id='ph_ex_'+uid();await pPut(id,exampleImage());S.photos.unshift({id,ex:1,year:'1992',place:'Skagen',caption:'Eksempel: Sommerferie i det røde badehus. Vi badede hver dag, og du grillede pølser om aftenen.'});dayPhotoId=null;save();renderPhoto()}catch(e){}}
 function loadExamples(){
   const E=exampleData();
   S.tasks=S.tasks.filter(x=>!x.ex).concat(E.tasks);S.appts=S.appts.filter(x=>!x.ex).concat(E.appts);S.special=S.special.filter(x=>!x.ex).concat(E.special);
   if(!S.message.text||S.message.ex)S.message=E.message;
   for(const [name,relation] of [[momName(),'Din kone'],['Emil','Din søn'],['Oskar','']])if(!S.people.some(p=>p.name.toLowerCase()===name.toLowerCase()))S.people.push({id:uid(),name,relation,phone:'',facetime:'',photo:''});
-  S.setupHidden=false;save();renderPlanner();toast('Eksemplerne er lagt ind');
+  S.setupHidden=false;save();renderPlanner();loadExamplePhoto();toast('Eksemplerne er lagt ind');
 }
 function defaults(){
   const t=new Date();
@@ -593,7 +626,7 @@ async function renderPhoto(){
   if(dayPhotoId===p.id&&el.querySelector('img'))return;
   dayPhotoId=p.id;
   const src=await pGet(p.id);
-  el.innerHTML=`<button data-act="openShow" aria-label="Se alle billeder">${src?`<img src="${src}" alt="">`:''}<span class="tag">Dagens billede</span>${p.caption?`<div class="cap">${esc(p.caption)}</div>`:''}</button>`;
+  el.innerHTML=`<button data-act="openShow" aria-label="Se alle billeder">${src?`<img src="${src}" alt="">`:''}<span class="tag">Dagens billede</span>${photoText(p)?`<div class="cap">${photoText(p)}</div>`:''}</button>`;
 }
 
 const PRAISE=['Godt gået!','Flot klaret!','Sådan!','Godt husket!','Det var godt!'];
@@ -816,7 +849,7 @@ async function openShow(){
 }
 async function showAt(step){
   const L=S.photos.length;if(!L)return;showIdx=(showIdx+step+L)%L;const p=S.photos[showIdx];
-  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').textContent=p.caption||'';$('#showTop').textContent=`Billede ${showIdx+1} af ${L}`;
+  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').innerHTML=photoText(p);$('#showTop').textContent=`Billede ${showIdx+1} af ${L}`;
 }
 
 /* ================= Alarm, lyd og tale ================= */
@@ -866,8 +899,8 @@ function renderPlanner(){
   const f={tasks:pTasks,appts:pAppts,mom:pMom,special:pSpecial,photos:pPhotos,people:pPeople,msg:pMsg,settings:pSettings}[tab];
   const tm=addDays(new Date(),1),tmA=apptsFor(tm);
   const bk=backupDue()&&tab!=='settings'?`<div class="banner">💾 ${backupStatus()} Tag en ny, så intet går tabt. <button class="pbtn" data-act="tab" data-tab="settings">Tag sikkerhedskopi</button></div>`:'';
-  const hasEx=S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
-  const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Far'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
+  const hasEx=S.photos.some(x=>x.ex)||S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
+  const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Far'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.filter(p=>!p.ex).length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
   const left=steps.filter(x=>!x[0]);
   const intro=left.length&&!S.setupHidden?`<div class="pform" style="margin:12px 0"><h2 style="margin-top:0">Kom i gang (${steps.length-left.length} af ${steps.length})</h2><ul class="plist">${steps.map(([ok,t,tb])=>`<li class="${ok?'ok':''}"><span class="grow">${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button data-act="tab" data-tab="${tb}">Gå dertil</button>`}</li>`).join('')}</ul>${hasEx?'<p><button class="pbtn primary" data-act="clearExamples">Fjern alle eksempler</button></p>':''}<p><button class="pbtn" data-act="hideSetup">Skjul listen</button></p></div>`:'';
   if($('#planner').classList.contains('sheetmode')){$('#pbody').innerHTML=(tab==='settings'?intro+bk:'')+f();if(tab==='photos'||tab==='people')loadThumbs();return}
@@ -950,10 +983,10 @@ function pSpecial(){
   return h+'</ul>';
 }
 function pPhotos(){
-  let h=`<div class="pform"><h2 style="margin-top:0">Tilføj billeder</h2><p>Vælg et eller flere billeder fra iPaden. De bliver gjort mindre automatisk, så der er plads til mange. Hver dag vises et nyt billede på forsiden, og far kan trykke på det for at se dem alle som diasshow.</p>
+  let h=`<div class="pform"><h2 style="margin-top:0">Tilføj billeder</h2><p>Vælg et eller flere billeder fra iPaden. De bliver gjort mindre automatisk, så der er plads til mange. Hver dag vises et nyt billede på forsiden, og far kan trykke på det for at se det stort. Skriv gerne <b>år</b>, <b>sted</b> og lidt om, hvad der skete. Det står under billedet og hjælper far med at huske.</p>
   <label class="pbtn primary" style="display:inline-block;cursor:pointer">📷 Vælg billeder<input type="file" accept="image/*" multiple data-act="addPhotos" hidden></label> <span id="photoStatus"></span></div>
   <h2>Billeder (${S.photos.length})</h2><ul class="plist">`;
-  S.photos.forEach((p,i)=>{h+=`<li><img data-thumb="${p.id}" alt=""><span class="grow"><input data-act="caption" data-id="${p.id}" value="${esc(p.caption)}" placeholder="Fx Sommerferie i Skagen 1992" style="width:100%"></span><button data-act="photoUp" data-id="${p.id}" ${i?'':'disabled'}>▲</button><button data-act="del" data-id="${p.id}">Slet</button></li>`});
+  S.photos.forEach((p,i)=>{h+=`<li><img data-thumb="${p.id}" alt=""><span class="grow pfields"><span class="prow"><input data-act="pfield" data-f="year" data-id="${p.id}" value="${esc(p.year||'')}" placeholder="År, fx 1992" inputmode="numeric" style="flex:0 0 120px"><input data-act="pfield" data-f="place" data-id="${p.id}" value="${esc(p.place||'')}" placeholder="Hvor, fx Skagen" style="flex:1"></span><input data-act="pfield" data-f="caption" data-id="${p.id}" value="${esc(p.caption||'')}" placeholder="Hvad skete der? Fx Sommerferie med hele familien. Emil var 6 år." style="width:100%"></span><button data-act="photoUp" data-id="${p.id}" ${i?'':'disabled'}>▲</button><button data-act="del" data-id="${p.id}">Slet</button></li>`});
   return h+'</ul>';
 }
 function pPeople(){
@@ -1099,7 +1132,7 @@ document.addEventListener('click',async e=>{
     case 'loadExamples':if(confirm('Læg eksempler ind (opgaver, medicin, aftaler, Kirstens planer og mærkedage)? Jeres egne ting bliver liggende, og eksemplerne kan fjernes igen.'))loadExamples();break;
     case 'resetLayout':if(confirm('Sæt kortene tilbage på deres oprindelige pladser og farver?')){delete S.layout;delete S.colors;save();applyLayout();renderAll();toast('Layoutet er nulstillet')}break;
     case 'ecolor':{const c=b.closest('.w');if(c){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
-    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
+    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);for(const p of S.photos.filter(x=>x.ex))pDel(p.id);S.photos=S.photos.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
     case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
     case 'clearMsg':S.message={text:'',at:Date.now()};save();renderPlanner();toast('Beskeden er fjernet');break;
@@ -1118,7 +1151,7 @@ document.addEventListener('change',e=>{
   if(act==='repeatChange')t.form.dataset.repeat=t.value;
   else if(act==='addPhotos'&&t.files.length)addPhotos([...t.files]);
   else if(act==='import'&&t.files[0])importData(t.files[0]);
-  else if(act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p.caption=t.value.trim();save();dayPhotoId=null;toast('Billedtekst gemt')}}
+  else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p[t.dataset.f||'caption']=t.value.trim();save();dayPhotoId=null;toast('Gemt')}}
 });
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=checkPin]').click()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms()}});
