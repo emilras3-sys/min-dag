@@ -240,8 +240,8 @@ body.night .soonday{border-top-color:rgba(255,255,255,.12)}
 }
 @media (min-width:760px) and (min-height:600px) and (orientation:portrait){
  .grid{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"c1 c1" "c2 c3" "people people"}
- .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:auto auto;gap:14px}
- #wClock{grid-column:1;grid-row:1}#wMom{grid-column:1;grid-row:2}#wPhoto{grid-column:2;grid-row:1/3;min-height:200px!important}
+ .c1{display:grid;grid-template-columns:1.5fr 1fr;grid-auto-flow:row dense;gap:14px;align-content:start}
+ .c1>#wPhoto{grid-column:2;grid-row:1/span 2;min-height:200px!important}.c1>.w:not(#wPhoto){grid-column:1}
  .person{min-width:0}.person .pr{display:none}.person .pa a.ft{display:none}
 }
 
@@ -348,6 +348,16 @@ body.editmode .w h2 small{display:none}
 #planner.sheetmode{inset:4vh 6vw;border-radius:28px;box-shadow:0 0 0 100vmax rgba(40,38,34,.45),0 20px 60px rgba(0,0,0,.25)}
 #planner.sheetmode #ptabs{display:none}
 #planner.sheetmode .ptop{border-radius:28px 28px 0 0}
+
+/* Flyt og farv kort */
+@media (min-width:760px) and (min-height:600px){.col>.w{flex-shrink:1;overflow:auto}.col>#wPhoto{overflow:hidden}.col>#wClock,.col>#wMom,.col>#wMsg{flex-shrink:0;max-height:none}}
+body.editmode .w{padding-top:56px!important}body.editmode #wPhoto{padding-top:0!important}body.editmode #wPeople{padding-top:52px!important}
+.ebox{top:9px;right:10px;left:10px;justify-content:flex-end}
+.edrag{touch-action:none;cursor:grab}
+.w.dragging{opacity:.75;transform:scale(.97);box-shadow:0 20px 50px rgba(0,0,0,.25);outline:3px solid #1f1f1d!important;transition:transform .1s}
+body.isdragging{-webkit-user-select:none;user-select:none}
+body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;border-radius:28px}
+.col{min-height:60px}
 </style>
 </head>
 <body>
@@ -731,9 +741,40 @@ function decorateEdit(){
   if(!editMode)return;
   for(const [sel,t,label] of EPLUS){const el=$(sel);if(!el||el.querySelector(`.eplus[data-tab="${t}"]`))continue;
     let box=el.querySelector(':scope > .ebox');if(!box){box=document.createElement('div');box.className='ebox';el.appendChild(box)}
+    if(sel!=='#wPeople'&&!box.querySelector('.edrag')){const d=document.createElement('button');d.className='eplus edrag';d.setAttribute('aria-label','Flyt kortet');d.innerHTML='✥ <span>Flyt</span>';box.appendChild(d);const c=document.createElement('button');c.className='eplus';c.dataset.act='ecolor';c.innerHTML='🎨';box.appendChild(c)}
     const b=document.createElement('button');b.className='eplus';b.dataset.act='eopen';b.dataset.tab=t;b.innerHTML=(t==='settings'?ic('gear'):'+')+` <span>${label}</span>`;box.appendChild(b)}
 }
 new MutationObserver(()=>{if(editMode)decorateEdit()}).observe(document.getElementById('home'),{childList:true,subtree:true});
+
+
+/* ---------- Eget layout og farver (gemmes, faste pladser for far) ---------- */
+const CARDS=['wClock','wMom','wPhoto','wTodo','wPlan','wMsg'];
+const DEFLAYOUT={c1:['wClock','wMom','wPhoto'],c2:['wTodo'],c3:['wPlan','wMsg']};
+const COLORS=[['surface','Hvid'],['sand','Sand'],['sage','Salvie'],['dove','Blå'],['rose','Rosa']];
+const DEFCOLOR={wClock:'surface',wMom:'sage',wPhoto:'rose',wTodo:'sand',wPlan:'dove',wMsg:'surface'};
+function applyLayout(){
+  const L=S.layout||DEFLAYOUT,seen=new Set();
+  for(const c of ['c1','c2','c3']){const col=document.querySelector('.'+c);for(const id of (L[c]||[])){const el=document.getElementById(id);if(el&&!seen.has(id)){col.appendChild(el);seen.add(id)}}}
+  for(const c of ['c1','c2','c3'])for(const id of DEFLAYOUT[c])if(!seen.has(id)){const el=document.getElementById(id);if(el)document.querySelector('.'+c).appendChild(el)}
+  paintCards();
+}
+function paintCards(){for(const id of CARDS){const el=document.getElementById(id);if(!el)continue;const c=(S.colors||{})[id];el.style.background=c?`var(--${c})`:''}}
+function saveLayout(){S.layout={};for(const c of ['c1','c2','c3'])S.layout[c]=[...document.querySelectorAll('.'+c+' > .w')].map(e=>e.id);save()}
+let dragEl=null;
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.edrag');if(!h||!editMode)return;
+  dragEl=h.closest('.w');if(!dragEl)return;e.preventDefault();plannerActive=Date.now();
+  dragEl.classList.add('dragging');document.body.classList.add('isdragging');try{h.setPointerCapture(e.pointerId)}catch(_){}
+});
+document.addEventListener('pointermove',e=>{
+  if(!dragEl)return;e.preventDefault();
+  const under=document.elementFromPoint(e.clientX,e.clientY);const col=under&&under.closest('.col');if(!col)return;
+  const cards=[...col.children].filter(c=>c!==dragEl&&c.classList.contains('w')&&!c.hidden);
+  const before=cards.find(c=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2});
+  if(before?dragEl.nextElementSibling!==before||dragEl.parentNode!==col:col.lastElementChild!==dragEl)col.insertBefore(dragEl,before||null);
+},{passive:false});
+function endDrag(){if(!dragEl)return;dragEl.classList.remove('dragging');document.body.classList.remove('isdragging');dragEl=null;saveLayout()}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 /* ================= Overlays til far ================= */
 function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).hidden=false}
@@ -937,6 +978,7 @@ function pSettings(){
   <div class="row"><label class="chk"><input type="checkbox" name="speak" ${chk(s.speak)}> 🔈 Læs påmindelser højt</label><label class="chk"><input type="checkbox" name="night" ${chk(s.night)}> 🌙 Mørke farver om natten (kl. 22-06)</label><label class="chk"><input type="checkbox" name="weather" ${chk(s.weather)}> Vis vejret</label></div>
   <div class="row"><label>By til vejret<input name="city" value="${esc(s.city)}" placeholder="Fx Aarhus"></label><button type="button" data-act="findCity">Find byen</button></div>
   <div class="row"><button class="primary" type="submit">💾 Gem</button><button type="button" data-act="testAlarm">🔔 Prøv en alarm</button></div></form>
+  <h2>Layout</h2><div class="pform"><p style="margin-top:0">Kortene kan flyttes og farves i redigering: tryk på <b>✥ Flyt</b> og træk kortet, eller tryk på <b>🎨</b> for at skifte farve.</p><button type="button" class="pbtn" data-act="resetLayout">Nulstil layout og farver</button></div>
   <h2>Eksempler</h2><div class="pform"><p style="margin-top:0">Eksemplerne viser, hvordan forsiden ser ud med medicin, opgaver, aftaler og Kirstens planer. De er markeret, så de kan fjernes igen med ét tryk. Jeres egne ting bliver liggende.</p><div class="row"><button type="button" class="pbtn primary" data-act="loadExamples">Indlæs eksempler</button><button type="button" class="pbtn" data-act="clearExamples">Fjern alle eksempler</button></div></div>
   <h2>Sikkerhedskopi</h2><div class="pform"><p class="${backupDue()?'banner':''}" style="margin-top:0">${backupDue()?'⚠︎ ':'✓ '}${backupStatus()}</p>
   <p>Alt gemmes kun på denne iPad. Hvis ikonet slettes fra hjemmeskærmen, eller iPaden går i stykker, forsvinder planer og billeder. Tag derfor en sikkerhedskopi <b>en gang om måneden</b> og gem den i <b>iCloud Drive</b>, eller send den til Emil. Samme fil kan bruges til at flytte alt til en ny iPad (tryk "Hent sikkerhedskopi" og vælg filen).</p>
@@ -1055,6 +1097,8 @@ document.addEventListener('click',async e=>{
     case 'unskip':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=[];save();renderPlanner()}break}
     case 'clearOldTasks':{const t=dkey(new Date());S.tasks=S.tasks.filter(x=>!(x.repeat==='once'&&x.date&&x.date<t));save();renderPlanner();break}
     case 'loadExamples':if(confirm('Læg eksempler ind (opgaver, medicin, aftaler, Kirstens planer og mærkedage)? Jeres egne ting bliver liggende, og eksemplerne kan fjernes igen.'))loadExamples();break;
+    case 'resetLayout':if(confirm('Sæt kortene tilbage på deres oprindelige pladser og farver?')){delete S.layout;delete S.colors;save();applyLayout();renderAll();toast('Layoutet er nulstillet')}break;
+    case 'ecolor':{const c=b.closest('.w');if(c){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
     case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
     case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
@@ -1082,7 +1126,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ================= Start ================= */
 $('#startGreet').textContent=`${greeting(new Date().getHours())}, ${S.settings.name}`;
 if(!S.created)S.created=Date.now();
-save();renderAll();fetchWeather();
+applyLayout();save();renderAll();fetchWeather();
 setInterval(()=>fetchWeather(),10*60000);
 /* Bed iPaden om at passe på data, så de ikke ryddes ved pladsmangel */
 let persisted=null;
