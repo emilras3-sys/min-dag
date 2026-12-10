@@ -393,6 +393,9 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 .praisepop{animation:praiseIn .45s var(--ease)!important;transition:opacity .5s var(--ease)}.praisepop.leaving{opacity:0}
 .toast{animation:toastIn .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.ppick{width:96px;height:96px;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center;flex:none;border:2px solid #d6d3ca}
+.ppick img{width:100%;height:100%;object-fit:cover}.ppick .ic{width:44px;height:44px;color:#4b4943}
 </style>
 </head>
 <body>
@@ -577,6 +580,7 @@ function db(){if(!dbp)dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('mi
 async function pPut(id,data){try{const d=await db();await new Promise((res,rej)=>{const tx=d.transaction('p','readwrite');tx.objectStore('p').put(data,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){memPhotos[id]=data}}
 async function pGet(id){if(!id)return null;if(memPhotos[id])return memPhotos[id];try{const d=await db();return await new Promise((res,rej)=>{const r=d.transaction('p').objectStore('p').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>rej(r.error)})}catch(e){return null}}
 async function pDel(id){delete memPhotos[id];try{const d=await db();await new Promise(res=>{const tx=d.transaction('p','readwrite');tx.objectStore('p').delete(id);tx.oncomplete=res;tx.onerror=res})}catch(e){}}
+function squareImage(file,size=600){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const m=Math.min(img.width,img.height),sx=(img.width-m)/2,sy=Math.max(0,(img.height-m)*0.35);const c=document.createElement('canvas');c.width=c.height=Math.min(size,m);c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Billedet kunne ikke læses'))};img.src=url})}
 function resizeImage(file,max=1600){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.82))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Billedet kunne ikke læses'))};img.src=url})}
 
 /* ================= Regler for dage ================= */
@@ -1038,7 +1042,10 @@ function pPeople(){
   let h=`<form class="pform" id="f" data-kind="people"><h2 style="margin-top:0">${editing?'Ret person':'Ny person'}</h2>
   <div class="row"><label>Navn<input name="name" required value="${esc(p.name)}" placeholder="Fx Emil"></label><label>Hvem er det for far?<input name="relation" value="${esc(p.relation)}" placeholder="Fx Din søn"></label></div>
   <div class="row"><label>Telefonnummer<input name="phone" type="tel" value="${esc(p.phone)}" placeholder="Fx 12 34 56 78"></label><label>FaceTime (nummer eller e-mail, valgfrit)<input name="facetime" value="${esc(p.facetime)}"></label></div>
-  <div class="row"><label>Billede<input type="file" name="photoFile" accept="image/*"></label>${p.photo?'<span class="meta">Har billede. Vælg et nyt for at skifte.</span>':''}</div>
+  <div class="row" style="align-items:center"><div class="ppick"><img id="ppPrev" ${p.photo?`data-thumb="${p.photo}"`:''} alt="" ${p.photo?'':'hidden'}><span id="ppNone" ${p.photo?'hidden':''}>${ic('user')}</span></div>
+   <label class="pbtn primary" style="flex:0 0 auto;cursor:pointer">📷 Tag billede<input type="file" name="photoCam" accept="image/*" capture="user" data-act="ppPick" hidden></label>
+   <label class="pbtn" style="flex:0 0 auto;cursor:pointer">🖼 Vælg fra Fotos<input type="file" name="photoLib" accept="image/*" data-act="ppPick" hidden></label>
+   <span class="meta" id="ppMsg">${p.photo?'Tryk for at skifte billedet.':'Billedet bliver skåret til en firkant med ansigtet i midten.'}</span></div>
   ${formBtns()}</form><div class="hint">"Ring" på forsiden virker på iPad, hvis iPaden er koblet til en iPhone (Opkald på andre enheder) eller har FaceTime lyd. FaceTime-knappen virker altid, hvis personen har Apple-enhed.</div><h2>Personer</h2><ul class="plist">`;
   for(const x of S.people)h+=`<li>${x.photo?`<img data-thumb="${x.photo}" alt="">`:''}<span class="grow"><b>${esc(x.name)}</b> <span class="meta">${esc(x.relation)}${x.phone?' · '+esc(x.phone):''}</span></span>${itemBtns(x.id)}</li>`;
   return h+'</ul>';
@@ -1081,8 +1088,8 @@ async function submitForm(f){
   else if(kind==='mom'){if(g('until')&&g('time')&&g('until')<=g('time')){alert('"Hjemme igen kl." skal være efter "Tager af sted kl.".');return}upsert('appts',{title:g('title'),date:g('date'),time:g('time'),until:g('until'),repeat:g('repeat'),who:'mor',where:'',note:''})}
   else if(kind==='special')upsert('special',{name:g('name'),date:g('date'),type:g('type'),showAge:!!fd.get('showAge')});
   else if(kind==='people'){
-    const file=fd.get('photoFile');let photo=isEdit?(S.people.find(x=>x.id===editing.id)||{}).photo||'':'';
-    if(file&&file.size){try{const data=await resizeImage(file,700);if(photo)await pDel(photo);photo='pp_'+uid();await pPut(photo,data)}catch(e){alert(e.message)}}
+    const fc=fd.get('photoCam'),fl=fd.get('photoLib'),file=(fc&&fc.size)?fc:fl;let photo=isEdit?(S.people.find(x=>x.id===editing.id)||{}).photo||'':'';
+    if(file&&file.size){try{const data=await squareImage(file,600);if(photo)await pDel(photo);photo='pp_'+uid();await pPut(photo,data)}catch(e){alert(e.message)}}
     upsert('people',{name:g('name'),relation:g('relation'),phone:g('phone'),facetime:g('facetime'),photo});
   }
   else if(kind==='msg')S.message={text:g('text'),at:Date.now()};
@@ -1199,6 +1206,7 @@ document.addEventListener('change',e=>{
   const t=e.target,act=t.dataset.act;
   if(act==='repeatChange')t.form.dataset.repeat=t.value;
   else if(act==='addPhotos'&&t.files.length)addPhotos([...t.files]);
+  else if(act==='ppPick'&&t.files[0]){const other=t.name==='photoCam'?'photoLib':'photoCam';const o=t.form&&t.form.elements[other];if(o)o.value='';squareImage(t.files[0],300).then(d=>{const im=$('#ppPrev');im.src=d;im.hidden=false;$('#ppNone').hidden=true;$('#ppMsg').textContent='Nyt billede valgt. Tryk Gem.'}).catch(e=>toast(e.message))}
   else if(act==='import'&&t.files[0])importData(t.files[0]);
   else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p[t.dataset.f||'caption']=t.value.trim();save();dayPhotoId=null;toast('Gemt')}}
 });
