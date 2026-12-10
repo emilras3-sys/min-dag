@@ -332,6 +332,22 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 .momnow{display:flex;gap:10px;align-items:flex-start;background:var(--white);border-radius:16px;padding:10px 14px;margin:0 0 10px;font-size:16px;line-height:1.3}.momnow .ic{margin-top:2px}
 .mom{display:flex;gap:10px;align-items:baseline;padding:6px 12px;margin-bottom:6px;border-radius:14px;background:var(--row);font-size:15.5px}
 .mom b{flex:none;font-weight:600;min-width:62px}.mom.past{opacity:.6}
+
+/* Redigeringstilstand */
+.ebar{display:flex;align-items:center;gap:10px;margin:0 18px;width:calc(100% - 36px);background:#1f1f1d;color:#fff;border-radius:999px;padding:6px 6px 6px 20px;font-size:15px}
+.ebar .etxt{flex:1;min-width:0}
+.ebtn{border:0;border-radius:999px;padding:9px 16px;font-size:15px;font-weight:600;background:#3a3936;color:#fff;display:flex;gap:6px;align-items:center}
+.ebtn.primary{background:#f2f0ea;color:#1f1f1d}
+body.editmode .w{position:relative;outline:2px dashed rgba(31,31,29,.28);outline-offset:-2px}
+body.editmode .task,body.editmode .appt,body.editmode .person,body.editmode .med{cursor:pointer}
+.ebox{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:3}
+.eplus{border:0;border-radius:999px;background:#1f1f1d;color:#fff;font-weight:600;font-size:15px;padding:7px 13px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.eplus span{font-size:13.5px}
+#wPhoto .ebox .eplus{all:revert;border:0;border-radius:999px;background:#1f1f1d;color:#fff;font:inherit;font-weight:600;font-size:15px;padding:7px 13px;display:flex;align-items:center;gap:6px;cursor:pointer}
+body.editmode .w h2 small{display:none}
+#planner.sheetmode{inset:4vh 6vw;border-radius:28px;box-shadow:0 0 0 100vmax rgba(40,38,34,.45),0 20px 60px rgba(0,0,0,.25)}
+#planner.sheetmode #ptabs{display:none}
+#planner.sheetmode .ptop{border-radius:28px 28px 0 0}
 </style>
 </head>
 <body>
@@ -345,7 +361,7 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
   <section class="w" id="wMsg"></section></div>
   <section class="w" id="wPeople"></section>
 </main>
-<div class="planrow" style="display:flex;padding:0 0 max(24px,env(safe-area-inset-bottom))"><button class="planbtn" data-act="askPin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> Planlæg</button></div>
+<div class="planrow" id="planrow" style="display:flex;padding:0 0 max(24px,env(safe-area-inset-bottom))"><button class="planbtn" data-act="askPin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg> Planlæg</button></div>
 
 <!-- Startskærm: et tryk låser lyd og tale op på iPad -->
 <div class="ov" id="ovStart" data-act="start"><div class="sheet">
@@ -371,7 +387,7 @@ body.night #wClock #wWx{border-top-color:rgba(255,255,255,.12)}
 </div></div>
 
 <div id="planner" hidden>
-  <div class="ptop"><h1>Planlægning</h1><button data-act="closePlanner">◀ Tilbage til forsiden</button></div>
+  <div class="ptop"><h1 id="ptitle">Planlægning</h1><button data-act="closePlanner" id="pclose">◀ Tilbage til forsiden</button></div>
   <nav class="tabs" id="ptabs"></nav>
   <div id="pbody"></div>
 </div>
@@ -610,7 +626,7 @@ function renderPlan(){
   for(const a of A){
     const past=a.time&&a.time<now&&hm(new Date(n.getTime()-60*60000))>a.time;
     const isNext=!past&&!nextDone&&!!a.time;if(isNext)nextDone=true;
-    h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
+    h+=`<div class="appt ${past?'past':''} ${isNext?'next':''}" data-eid="${a.id}" data-etab="appts"><div class="at">${a.time?(past?'Kl. '+esc(a.time):whenWords(a.time)+(a.time>now?' · kl. '+esc(a.time):'')):'Hele dagen'}</div><div class="an">${esc(a.title)}</div>${a.where?`<div class="aw">📍 ${esc(a.where)}</div>`:''}${a.note?`<div class="aw">ℹ️ ${esc(a.note)}</div>`:''}</div>`;
   }
   let soon='';
   for(let i=1;i<=4;i++){const d=addDays(n,i),A2=apptsFor(d),E2=eventsOn(d).filter(e=>e.type!=='holiday'||/dag|aften/.test(e.text));
@@ -625,7 +641,7 @@ function renderMom(){
   const el=$('#wMom');if(!el)return;const n=new Date(),now=hm(n),MO=momFor(n),N=esc(momName());
   const away=MO.find(a=>a.time&&a.time<=now&&(a.until?now<a.until:hm(new Date(n.getTime()-60*60000))<a.time));
   const next=MO.find(a=>a.time&&a.time>now);
-  if(!away&&!next){el.hidden=true;return}
+  if(!away&&!next){if(editMode){el.hidden=false;el.innerHTML=`<h2>${ic('user',1)} Hvor er ${N}?</h2><p class="empty">Ingen planer skrevet ind i dag.</p>`;return}el.hidden=true;return}
   el.hidden=false;
   let h=`<h2>${ic('user',1)} Hvor er ${N}?</h2>`;
   if(away)h+=`<div class="momtxt"><b>${esc(momLine(away))}</b>${away.until?` Hun er hjemme igen kl. ${esc(away.until)}.`:''}</div>`;
@@ -674,7 +690,7 @@ function renderWeather(){
 }
 function renderMsg(){
   const m=S.message;
-  if(!m.text){$('#wMsg').classList.add('none');$('#wMsg').innerHTML=`<h2>Besked</h2><p class="empty">Ingen besked i dag.</p>`;return}
+  if(!m.text){$('#wMsg').classList.toggle('none',!editMode);$('#wMsg').innerHTML=`<h2>Besked</h2><p class="empty">Ingen besked i dag.</p>`;return}
   $('#wMsg').classList.remove('none');
   const d=new Date(m.at);
   $('#wMsg').innerHTML=`<h2>${ic('heart',1)} Besked</h2><div class="msgtext">${esc(m.text)}</div><div class="msgmeta">Skrevet ${fmtShort(d)} kl. ${hm(d)}</div>`;
@@ -685,7 +701,7 @@ async function renderPeople(){
   let h=`<h2>${ic('phone',1)} Ring til</h2><div class="people">`;
   for(const p of P){
     const tel=(p.phone||'').replace(/[^\d+]/g,''),ft=(p.facetime||p.phone||'').replace(/\s/g,'');
-    h+=`<div class="person"><div class="pp" data-photo="${esc(p.photo||'')}">${p.photo?'':ic('user')}</div><div class="pn">${esc(p.name)}${p.relation?` <span class="pr">${esc(p.relation)}</span>`:''}</div><div class="pa">${tel?`<a href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}${ft?`<a class="ft" href="facetime:${esc(ft)}">${ic('video')} FaceTime</a>`:''}</div></div>`;
+    h+=`<div class="person" data-eid="${p.id}" data-etab="people"><div class="pp" data-photo="${esc(p.photo||'')}">${p.photo?'':ic('user')}</div><div class="pn">${esc(p.name)}${p.relation?` <span class="pr">${esc(p.relation)}</span>`:''}</div><div class="pa">${tel?`<a href="tel:${esc(tel)}">${ic('phone')} Ring</a>`:''}${ft?`<a class="ft" href="facetime:${esc(ft)}">${ic('video')} FaceTime</a>`:''}</div></div>`;
   }
   $('#wPeople').innerHTML=h+'</div>';
   for(const el of document.querySelectorAll('#wPeople .pp[data-photo]')){const id=el.dataset.photo;if(id){const src=await pGet(id);if(src)el.style.backgroundImage=`url("${src}")`;else el.innerHTML=ic('user')}}
@@ -695,6 +711,29 @@ function renderAll(){
   lastDay=dkey(new Date());
   renderClockShell();renderClock();renderPhoto();renderTodo();renderPlan();renderDays();renderMsg();renderPeople();renderWeather();
 }
+
+
+/* ================= Redigering direkte på forsiden ================= */
+let editMode=false;
+const SHEETS={tasks:'Opgaver og medicin',appts:'Fars aftaler',special:'Mærkedage',photos:'Billeder',people:'Hvem er hvem',msg:'Besked til far',settings:'Indstillinger'};
+function enterEdit(){editMode=true;plannerActive=Date.now();document.body.classList.add('editmode');renderAll();renderEditBar();decorateEdit()}
+function exitEdit(){editMode=false;document.body.classList.remove('editmode');if(!$('#planner').hidden){$('#planner').hidden=true;$('#planner').classList.remove('sheetmode')}editing=null;renderAll();renderEditBar()}
+function renderEditBar(){
+  const r=$('#planrow');
+  r.innerHTML=editMode?`<div class="ebar"><span class="etxt">✏️ Redigering. Tryk på <b>+</b> for at tilføje, eller på en ting for at rette den.</span><button class="ebtn" data-act="eopen" data-tab="settings">${ic('gear')} Indstillinger</button><button class="ebtn primary" data-act="editDone">✓ Færdig</button></div>`
+   :`<button class="planbtn" data-act="askPin">${ic('gear')} Planlæg</button>`;
+}
+function openSheet(t,id){plannerActive=Date.now();tab=t;editing=id?{tab:t,id}:null;const P=$('#planner');P.classList.add('sheetmode');P.hidden=false;
+  $('#ptitle').textContent=t==='mom'?'Hvor er '+momName()+'?':(SHEETS[t]||'Planlæg');$('#pclose').textContent='✕ Luk';renderPlanner();P.scrollTop=0}
+function closeSheet(){const P=$('#planner');P.hidden=true;P.classList.remove('sheetmode');$('#ptitle').textContent='Planlægning';$('#pclose').textContent='◀ Tilbage til forsiden';editing=null;renderAll()}
+const EPLUS=[['#wTodo','tasks','Ny'],['#wPlan','appts','Aftale'],['#wPlan','special','🎂'],['#wMom','mom','Ny'],['#wMsg','msg','Skriv'],['#wPhoto','photos','Billeder'],['#wPeople','people','Person'],['#wClock','settings','By']];
+function decorateEdit(){
+  if(!editMode)return;
+  for(const [sel,t,label] of EPLUS){const el=$(sel);if(!el||el.querySelector(`.eplus[data-tab="${t}"]`))continue;
+    let box=el.querySelector(':scope > .ebox');if(!box){box=document.createElement('div');box.className='ebox';el.appendChild(box)}
+    const b=document.createElement('button');b.className='eplus';b.dataset.act='eopen';b.dataset.tab=t;b.innerHTML=(t==='settings'?ic('gear'):'+')+` <span>${label}</span>`;box.appendChild(b)}
+}
+new MutationObserver(()=>{if(editMode)decorateEdit()}).observe(document.getElementById('home'),{childList:true,subtree:true});
 
 /* ================= Overlays til far ================= */
 function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).hidden=false}
@@ -790,11 +829,12 @@ function renderPlanner(){
   const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Far'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
   const left=steps.filter(x=>!x[0]);
   const intro=left.length&&!S.setupHidden?`<div class="pform" style="margin:12px 0"><h2 style="margin-top:0">Kom i gang (${steps.length-left.length} af ${steps.length})</h2><ul class="plist">${steps.map(([ok,t,tb])=>`<li class="${ok?'ok':''}"><span class="grow">${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button data-act="tab" data-tab="${tb}">Gå dertil</button>`}</li>`).join('')}</ul>${hasEx?'<p><button class="pbtn primary" data-act="clearExamples">Fjern alle eksempler</button></p>':''}<p><button class="pbtn" data-act="hideSetup">Skjul listen</button></p></div>`:'';
+  if($('#planner').classList.contains('sheetmode')){$('#pbody').innerHTML=(tab==='settings'?intro+bk:'')+f();if(tab==='photos'||tab==='people')loadThumbs();return}
   $('#pbody').innerHTML=intro+bk+(tmA.length?'':`<div class="banner">📅 Der er ingen aftaler i morgen (${fmtShort(tm)}). Skal der planlægges noget? <button class="pbtn" data-act="tab" data-tab="appts">Tilføj aftale</button></div>`)+f();
   if(tab==='photos'||tab==='people')loadThumbs();
 }
 function cur(list,blank){return editing&&editing.tab===tab?(S[list].find(x=>x.id===editing.id)||blank):blank}
-function formBtns(){return `<div class="row"><button class="primary" type="submit">💾 Gem</button>${editing&&editing.tab===tab?'<button type="button" data-act="cancelEdit">Annuller</button>':''}</div>`}
+function formBtns(){return `<div class="row"><button class="primary" type="submit">💾 Gem</button>${editing&&editing.tab===tab?'<button type="button" data-act="cancelEdit">Annuller</button>'+(tab!=='settings'&&tab!=='msg'?`<button type="button" data-act="del" data-id="${editing.id}" style="margin-left:auto">🗑 Slet</button>`:''):''}</div>`}
 function itemBtns(id){return `<button data-act="edit" data-id="${id}">Ret</button><button data-act="del" data-id="${id}">Slet</button>`}
 function describeRepeat(t){return t.repeat==='daily'?'Hver dag':t.repeat==='weekdays'?'Hverdage':t.repeat==='days'?(t.days||[]).map(d=>ISO_SHORT[d-1]).join(', '):t.repeat==='once'&&t.date?cap(fmtShort(fromKey(t.date))):''}
 
@@ -928,7 +968,7 @@ async function submitForm(f){
   }
   else if(kind==='msg')S.message={text:g('text'),at:Date.now()};
   else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';s.partner=g('partner')||'Kirsten';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
-  editing=null;save();renderPlanner();toast('Gemt');
+  editing=null;save();renderPlanner();toast('Gemt');if($('#planner').classList.contains('sheetmode')&&kind!=='settings')closeSheet();
 }
 async function findCity(name,silent){
   name=name||($('#f [name=city]')||{}).value||'';if(!name.trim())return;
@@ -978,6 +1018,11 @@ async function importData(file){
 
 /* ================= Hændelser ================= */
 document.addEventListener('click',async e=>{
+  if(editMode&&$('#planner').hidden){
+    const t=e.target.closest('.task[data-id],.med [data-act="toggle"]');if(t&&!e.target.closest('.eplus')){e.preventDefault();openSheet('tasks',t.dataset.id);return}
+    const ed=e.target.closest('[data-eid]');if(ed&&!e.target.closest('.eplus')){e.preventDefault();openSheet(ed.dataset.etab,ed.dataset.eid);return}
+    if(!e.target.closest('.eplus')){const c=e.target.closest('#wMom,#wMsg');if(c){openSheet(c.id==='wMom'?'mom':'msg',null);return}}
+  }
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;
   if(b.tagName==='SELECT'||b.tagName==='INPUT')return;
@@ -993,8 +1038,10 @@ document.addEventListener('click',async e=>{
     case 'alarmDone':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(alarmTask&&alarmTask.id!=='test')S.done[k][alarmTask.id]=Date.now();save();closeAlarm();renderTodo();break}
     case 'alarmSnooze':if(alarmTask&&alarmTask.id!=='test'){const sk=dkey(new Date())+alarmTask.id;S.snoozeN=S.snoozeN||{};for(const k in S.snoozeN)if(k.slice(0,10)<dkey(new Date()))delete S.snoozeN[k];S.snoozeN[sk]=(S.snoozeN[sk]||0)+1;S.snooze[alarmTask.id]=Date.now()+10*60000;save()}closeAlarm();break;
     case 'askPin':$('#pinInput').value='';$('#pinErr').textContent='';showOv('#ovPin');setTimeout(()=>$('#pinInput').focus(),50);break;
-    case 'checkPin':if($('#pinInput').value===S.settings.pin){closeOv();openPlanner()}else $('#pinErr').textContent='Forkert kode';break;
-    case 'closePlanner':closePlanner();break;
+    case 'checkPin':if($('#pinInput').value===S.settings.pin){closeOv();enterEdit()}else $('#pinErr').textContent='Forkert kode';break;
+    case 'closePlanner':if($('#planner').classList.contains('sheetmode'))closeSheet();else closePlanner();break;
+    case 'eopen':openSheet(b.dataset.tab,null);break;
+    case 'editDone':exitEdit();toast('Låst igen');break;
     case 'tab':tab=b.dataset.tab;editing=null;renderPlanner();window.scrollTo(0,0);$('#planner').scrollTop=0;break;
     case 'edit':editing={tab,id};renderPlanner();$('#planner').scrollTop=0;break;
     case 'cancelEdit':editing=null;renderPlanner();break;
@@ -1002,7 +1049,7 @@ document.addEventListener('click',async e=>{
       const list={tasks:'tasks',appts:'appts',mom:'appts',special:'special',photos:'photos',people:'people'}[tab];
       const item=S[list].find(x=>x.id===id);if(!item||!confirm('Slet "'+(item.title||item.name||item.what||item.caption||'billedet')+'"?'))return;
       if(list==='photos')await pDel(id);if(list==='people'&&item.photo)await pDel(item.photo);
-      S[list]=S[list].filter(x=>x.id!==id);save();dayPhotoId=null;renderPlanner();break}
+      S[list]=S[list].filter(x=>x.id!==id);save();dayPhotoId=null;if(editing&&editing.id===id){editing=null;if($('#planner').classList.contains('sheetmode')){closeSheet();toast('Slettet');break}}renderPlanner();break}
     case 'photoUp':{const i=S.photos.findIndex(x=>x.id===id);if(i>0){[S.photos[i-1],S.photos[i]]=[S.photos[i],S.photos[i-1]];save();renderPlanner()}break}
     case 'skipNext':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=(a.skip||[]).filter(k=>k>=dkey(new Date()));a.skip.push(dkey(nextWeekly(a)));save();renderPlanner();toast('Aflyst én gang')}break}
     case 'unskip':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=[];save();renderPlanner()}break}
@@ -1019,7 +1066,7 @@ document.addEventListener('click',async e=>{
   }
 });
 let plannerActive=Date.now();['click','input','keydown'].forEach(ev=>document.addEventListener(ev,()=>plannerActive=Date.now(),true));
-setInterval(()=>{if(!$('#planner').hidden&&Date.now()-plannerActive>10*60000)closePlanner()},30000);
+setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>10*60000)closePlanner();if(editMode&&Date.now()-plannerActive>5*60000)exitEdit()},30000);
 window.addEventListener('online',()=>fetchWeather(true));
 document.addEventListener('submit',e=>{e.preventDefault();submitForm(e.target)});
 document.addEventListener('change',e=>{
