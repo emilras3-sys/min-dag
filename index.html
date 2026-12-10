@@ -516,7 +516,7 @@ function defaults(){
   const md=d=>`${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   return {
     v:1,
-    settings:{name:'Far',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'København',lat:55.6761,lon:12.5683},
+    settings:{name:'Far',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'Aarhus',lat:56.1567,lon:10.2108},
     ...exampleData(),
     people:[
       {id:uid(),name:'Kirsten',relation:'Din kone',phone:'',facetime:'',photo:''},
@@ -535,6 +535,7 @@ function load(){
   return defaults();
 }
 let S=load();
+if(S.settings.city==='København'&&!S.cityChosen){Object.assign(S.settings,{city:'Aarhus',lat:56.1567,lon:10.2108});S.wx=null}
 function save(){
   const k=dkey(addDays(new Date(),-14));
   for(const o of [S.done,S.fired]) for(const d in o) if(d<k) delete o[d];
@@ -1045,13 +1046,16 @@ async function submitForm(f){
   else if(kind==='settings'){const s=S.settings;s.name=g('name')||'Far';s.partner=g('partner')||'Kirsten';S.setupNameOk=true;s.pin=g('pin')||'1234';s.speak=!!fd.get('speak');s.night=!!fd.get('night');s.weather=!!fd.get('weather');lastMinute='';if(g('city')&&g('city')!==s.city)await findCity(g('city'),true)}
   editing=null;save();renderPlanner();toast('Gemt');if($('#planner').classList.contains('sheetmode')&&kind!=='settings')closeSheet();
 }
+const DKCITY={'aarhus':['Aarhus',56.1567,10.2108],'århus':['Aarhus',56.1567,10.2108],'københavn':['København',55.6761,12.5683],'kobenhavn':['København',55.6761,12.5683],'odense':['Odense',55.4038,10.4024],'aalborg':['Aalborg',57.0488,9.9217],'ålborg':['Aalborg',57.0488,9.9217],'esbjerg':['Esbjerg',55.4703,8.4519],'randers':['Randers',56.4607,10.0364],'kolding':['Kolding',55.4904,9.4722],'horsens':['Horsens',55.8607,9.8503],'vejle':['Vejle',55.7093,9.5357],'roskilde':['Roskilde',55.6415,12.0803],'herning':['Herning',56.1393,8.9738],'silkeborg':['Silkeborg',56.1697,9.5451],'viborg':['Viborg',56.4532,9.402],'skanderborg':['Skanderborg',56.0343,9.9311],'fredericia':['Fredericia',55.5657,9.7526],'næstved':['Næstved',55.2299,11.7609],'svendborg':['Svendborg',55.0598,10.6068],'hillerød':['Hillerød',55.9267,12.3109],'holstebro':['Holstebro',56.3601,8.6161]};
 async function findCity(name,silent){
   name=name||($('#f [name=city]')||{}).value||'';if(!name.trim())return;
+  const known=DKCITY[name.trim().toLowerCase()];
+  if(known){Object.assign(S.settings,{city:known[0],lat:known[1],lon:known[2]});S.cityChosen=true;S.wx=null;save();fetchWeather(true);if(!silent){renderPlanner();toast('Vejret vises nu for '+known[0])}return}
   try{const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=da&countryCode=DK&name='+encodeURIComponent(name.trim()));const j=await r.json();const c=j.results&&j.results[0];
-    if(!c){toast('Kunne ikke finde byen '+name);return}
-    Object.assign(S.settings,{city:c.name,lat:c.latitude,lon:c.longitude});S.wx=null;save();fetchWeather(true);
+    if(!c){toast('Kunne ikke finde byen '+name);if(!silent)renderPlanner();return}
+    Object.assign(S.settings,{city:c.name,lat:c.latitude,lon:c.longitude});S.cityChosen=true;S.wx=null;save();fetchWeather(true);
     if(!silent){renderPlanner();toast('Vejret vises nu for '+c.name)}
-  }catch(e){toast('Kunne ikke søge. Er der internet?')}
+  }catch(e){toast('Kunne ikke søge. Er der internet?');if(!silent)renderPlanner()}
 }
 async function addPhotos(files){
   const st=$('#photoStatus');let i=0;
@@ -1132,6 +1136,7 @@ document.addEventListener('click',async e=>{
     case 'loadExamples':if(confirm('Læg eksempler ind (opgaver, medicin, aftaler, Kirstens planer og mærkedage)? Jeres egne ting bliver liggende, og eksemplerne kan fjernes igen.'))loadExamples();break;
     case 'resetLayout':if(confirm('Sæt kortene tilbage på deres oprindelige pladser og farver?')){delete S.layout;delete S.colors;save();applyLayout();renderAll();toast('Layoutet er nulstillet')}break;
     case 'ecolor':{const c=b.closest('.w');if(c){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
+    case 'findCity':{const v=($('#f [name=city]')||{}).value||'';b.disabled=true;b.textContent='Søger…';await findCity(v);break}
     case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);for(const p of S.photos.filter(x=>x.ex))pDel(p.id);S.photos=S.photos.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
     case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
