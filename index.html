@@ -855,20 +855,30 @@ async function showAt(step){
 
 /* ================= Alarm, lyd og tale ================= */
 let actx=null,alarmTask=null,alarmLoop=null,alarmStarted=0;
-function unlockAudio(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function unlockAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume();const b=actx.createBuffer(1,1,22050),src=actx.createBufferSource();src.buffer=b;src.connect(actx.destination);src.start(0)}catch(e){}try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 function chime(){if(!actx)return;try{actx.resume();const t0=actx.currentTime;[660,880,660,880,990].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.38;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.6,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.35);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+.37)})}catch(e){}}
+
+/* Rigtig alarmlyd: digital ringetone (to toner, fire bip pr. runde) i loop, som Ur-appen. */
+let ringTimer=null,ringBus=null;
+function ringBusOut(){if(ringBus)return ringBus;const comp=actx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=6;const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;const g=actx.createGain();g.gain.value=.95;lp.connect(comp).connect(g).connect(actx.destination);ringBus=lp;return lp}
+function ringBurst(){if(!actx)return;try{actx.resume();const out=ringBusOut(),t0=actx.currentTime+.02;
+  for(let i=0;i<4;i++){const s=t0+i*.16;for(const [f,type,amp] of [[i%2?1318:988,'square',.32],[i%2?2636:1976,'sine',.12]]){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(amp,s+.008);g.gain.setValueAtTime(amp,s+.1);g.gain.exponentialRampToValueAtTime(.0001,s+.12);o.connect(g).connect(out);o.start(s);o.stop(s+.13)}}
+}catch(e){}}
+function startRing(secs,onPause){stopRing();let n=0;const per=1.1;ringBurst();ringTimer=setInterval(()=>{n++;if(n*per>=secs){stopRing();onPause&&onPause();return}ringBurst()},per*1000)}
+function stopRing(){clearInterval(ringTimer);ringTimer=null}
 function say(txt){if(!S.settings.speak||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='da-DK';u.rate=.85;const v=speechSynthesis.getVoices().find(v=>(v.lang||'').toLowerCase().startsWith('da'));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
 function showAlarm(t){
   alarmTask=t;const n=new Date();
   $('#alarmBody').innerHTML=`<div class="aico">${esc(t.icon||'🔔')}</div><div class="aclock">Klokken er ${hm(n)}</div><div class="atitle">${esc(t.title)}</div><button class="adone" data-act="alarmDone">✓ Klaret</button>${(S.snoozeN||{})[dkey(n)+t.id]>=2?'':'<button class="asnooze" data-act="alarmSnooze">Om lidt (10 minutter)</button>'}`;
   $('#ovAlarm').hidden=false;alarmStarted=Date.now();
   const mm=n.getMinutes(),speak=()=>say(`Klokken er ${n.getHours()}${mm?(mm<10?' nul ':' ')+mm:''}. ${S.settings.name==='Far'?'':S.settings.name+', '}det er tid til: ${t.title}.`);
-  chime();setTimeout(speak,2200);
-  // Gentag efter 10 og 20 minutter, hvis ingen trykker. Efter 30 minutter lukker den stille; opgaven står som ikke klaret.
+  // Ringer i 20 sek., siger beskeden, ringer igen … i op til 3 minutter. Derefter igen efter 10 og 20 minutter. Efter 30 minutter lukker den stille.
+  const cycle=()=>{if(!alarmTask)return;startRing(20,()=>{if(!alarmTask)return;speak();setTimeout(()=>{if(alarmTask&&Date.now()-cycleStart<3*60000)cycle()},6000)})};
+  let cycleStart=Date.now();cycle();
   clearInterval(alarmLoop);const again=new Set([10,20]);
-  alarmLoop=setInterval(()=>{const m=Math.floor((Date.now()-alarmStarted)/60000);if(again.has(m)){again.delete(m);chime();setTimeout(speak,2200)}if(m>=30)closeAlarm()},15000);
+  alarmLoop=setInterval(()=>{const m=Math.floor((Date.now()-alarmStarted)/60000);if(again.has(m)){again.delete(m);cycleStart=Date.now()-2*60000;cycle()}if(m>=30)closeAlarm()},15000);
 }
-function closeAlarm(){clearInterval(alarmLoop);try{speechSynthesis.cancel()}catch(e){}$('#ovAlarm').hidden=true;alarmTask=null}
+function closeAlarm(){clearInterval(alarmLoop);stopRing();try{speechSynthesis.cancel()}catch(e){}$('#ovAlarm').hidden=true;alarmTask=null}
 function checkAlarms(){
   if(alarmTask)return;
   const n=new Date(),k=dkey(n),now=hm(n);S.fired[k]=S.fired[k]||{};
@@ -1147,6 +1157,7 @@ document.addEventListener('click',async e=>{
     case 'reset':if(confirm('Er du sikker? Alt slettes (billeder også).')&&confirm('Helt sikker?')){for(const p of S.photos)await pDel(p.id);for(const p of S.people)if(p.photo)await pDel(p.photo);S=defaults();save();renderPlanner();toast('Nulstillet')}break;
   }
 });
+document.addEventListener('pointerdown',()=>{if(!actx||actx.state!=='running')unlockAudio()},true);
 let plannerActive=Date.now();['click','input','keydown'].forEach(ev=>document.addEventListener(ev,()=>plannerActive=Date.now(),true));
 setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>10*60000)closePlanner();if(editMode&&Date.now()-plannerActive>5*60000)exitEdit()},30000);
 window.addEventListener('online',()=>fetchWeather(true));
