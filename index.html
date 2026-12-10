@@ -416,37 +416,55 @@ const ic=(n,bub)=>{const s=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="tru
 /* ================= Data ================= */
 const STORE_KEY='mindag-v1';
 let memStore=null;
+function exampleData(){
+  const t=new Date(),today=dkey(t);
+  const md=d=>`${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  return {
+    tasks:[
+      {id:uid(),ex:1,icon:'💊',title:'Tag morgenmedicin',time:'08:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
+      {id:uid(),ex:1,icon:'🍞',title:'Spis morgenmad',time:'08:30',repeat:'daily',days:[],date:'',alarm:false},
+      {id:uid(),ex:1,icon:'🚶',title:'Gå en tur',time:'10:30',repeat:'daily',days:[],date:'',alarm:false},
+      {id:uid(),ex:1,icon:'🥪',title:'Spis frokost',time:'12:30',repeat:'daily',days:[],date:'',alarm:true},
+      {id:uid(),ex:1,icon:'🗑️',title:'Stil skraldespanden ud til vejen',time:'18:00',repeat:'days',days:[isoDow(t)],date:'',alarm:true},
+      {id:uid(),ex:1,icon:'💊',title:'Tag aftenmedicin',time:'20:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
+      {id:uid(),ex:1,icon:'🔌',title:'Sæt telefonen til opladning',time:'21:30',repeat:'daily',days:[],date:'',alarm:false}
+    ],
+    appts:[
+      {id:uid(),ex:1,title:'Kaffe med Emil',date:today,time:'15:00',where:'Hjemme',note:'',repeat:'none'},
+      {id:uid(),ex:1,title:'Frisør',date:dkey(addDays(t,1)),time:'10:00',where:'Salon Klip, Hovedgaden 12',note:'Kirsten kører dig',repeat:'none'},
+      {id:uid(),ex:1,title:'Lægen',date:dkey(addDays(t,2)),time:'10:30',where:'Lægehuset',note:'Husk det gule sundhedskort',repeat:'none'},
+      {id:uid(),ex:1,title:'Oskar kommer på besøg',date:dkey(addDays(t,3)),time:'14:00',where:'Hjemme',note:'',repeat:'none'},
+      {id:uid(),ex:1,title:'Svømning',date:dkey(nextIsoDow(t,2)),time:'09:00',where:'Svømmehallen',note:'Husk badetøj og håndklæde',repeat:'weekly'},
+      {id:uid(),ex:1,who:'mor',title:'på arbejde',date:today,time:'08:00',until:'16:00',where:'',note:'',repeat:'weekly'},
+      {id:uid(),ex:1,who:'mor',title:'til yoga',date:today,time:'18:00',until:'19:30',where:'',note:'',repeat:'weekly'}
+    ],
+    special:[
+      {id:uid(),ex:1,name:'Eksempel: Barnebarnet Ida',date:'2015-'+md(addDays(t,4)),type:'birthday',showAge:true},
+      {id:uid(),ex:1,name:'Eksempel: Bryllupsdag',date:'1985-'+md(addDays(t,12)),type:'other',showAge:true}
+    ],
+    message:{text:'Godmorgen! Jeg er på arbejde og kommer hjem klokken 16. Kærlig hilsen Kirsten',at:Date.now(),ex:1}
+  };
+}
+function loadExamples(){
+  const E=exampleData();
+  S.tasks=S.tasks.filter(x=>!x.ex).concat(E.tasks);S.appts=S.appts.filter(x=>!x.ex).concat(E.appts);S.special=S.special.filter(x=>!x.ex).concat(E.special);
+  if(!S.message.text||S.message.ex)S.message=E.message;
+  for(const [name,relation] of [[momName(),'Din kone'],['Emil','Din søn'],['Oskar','']])if(!S.people.some(p=>p.name.toLowerCase()===name.toLowerCase()))S.people.push({id:uid(),name,relation,phone:'',facetime:'',photo:''});
+  S.setupHidden=false;save();renderPlanner();toast('Eksemplerne er lagt ind');
+}
 function defaults(){
   const t=new Date();
   const md=d=>`${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   return {
     v:1,
     settings:{name:'Far',helper:'Mor',pin:'1234',speak:true,night:false,weather:true,city:'København',lat:55.6761,lon:12.5683},
-    tasks:[
-      {id:uid(),ex:1,icon:'💊',title:'Tag morgenmedicin',time:'08:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
-      {id:uid(),ex:1,icon:'🍞',title:'Spis morgenmad',time:'08:30',repeat:'daily',days:[],date:'',alarm:false},
-      {id:uid(),ex:1,icon:'🚶',title:'Gå en tur',time:'11:00',repeat:'daily',days:[],date:'',alarm:false},
-      {id:uid(),ex:1,icon:'💧',title:'Drik et stort glas vand',time:'14:00',repeat:'daily',days:[],date:'',alarm:false},
-      {id:uid(),ex:1,icon:'🗑️',title:'Stil skraldespanden ud til vejen',time:'18:00',repeat:'days',days:[3],date:'',alarm:true},
-      {id:uid(),ex:1,icon:'💊',title:'Tag aftenmedicin',time:'20:00',repeat:'daily',days:[],date:'',alarm:true,med:true},
-      {id:uid(),ex:1,icon:'🔌',title:'Sæt telefonen til opladning',time:'21:30',repeat:'daily',days:[],date:'',alarm:false}
-    ],
-    appts:[
-      {id:uid(),ex:1,title:'Kaffe med Emil',date:dkey(t),time:'15:00',where:'Hjemme',note:'',repeat:'none'},
-      {id:uid(),ex:1,title:'Lægen',date:dkey(addDays(t,2)),time:'10:30',where:'Lægehuset',note:'Husk det gule sundhedskort',repeat:'none'},
-      {id:uid(),ex:1,title:'Svømning',date:dkey(nextIsoDow(t,2)),time:'09:00',where:'Svømmehallen',note:'Husk badetøj og håndklæde',repeat:'weekly'}
-    ],
-    special:[
-      {id:uid(),ex:1,name:'Eksempel: Barnebarnet Ida',date:'2015-'+md(addDays(t,4)),type:'birthday',showAge:true},
-      {id:uid(),ex:1,name:'Eksempel: Bryllupsdag',date:'1985-'+md(addDays(t,12)),type:'other',showAge:true}
-    ],
+    ...exampleData(),
     people:[
-      {id:uid(),name:'Mor',relation:'Din kone',phone:'',facetime:'',photo:''},
+      {id:uid(),name:'Kirsten',relation:'Din kone',phone:'',facetime:'',photo:''},
       {id:uid(),name:'Emil',relation:'Din søn',phone:'',facetime:'',photo:''},
       {id:uid(),name:'Oskar',relation:'',phone:'',facetime:'',photo:''}
     ],
     photos:[], // {id,caption}
-    message:{text:'Godmorgen! Jeg er hjemme igen klokken 16. Kærlig hilsen Mor',at:Date.now(),ex:1},
     done:{},  // dkey -> {taskId: tidsstempel}
     fired:{}, // dkey -> {taskId:1}
     snooze:{} // taskId -> tidsstempel
@@ -865,6 +883,7 @@ function pSettings(){
   <div class="row"><label class="chk"><input type="checkbox" name="speak" ${chk(s.speak)}> 🔈 Læs påmindelser højt</label><label class="chk"><input type="checkbox" name="night" ${chk(s.night)}> 🌙 Mørke farver om natten (kl. 22-06)</label><label class="chk"><input type="checkbox" name="weather" ${chk(s.weather)}> Vis vejret</label></div>
   <div class="row"><label>By til vejret<input name="city" value="${esc(s.city)}" placeholder="Fx Aarhus"></label><button type="button" data-act="findCity">Find byen</button></div>
   <div class="row"><button class="primary" type="submit">💾 Gem</button><button type="button" data-act="testAlarm">🔔 Prøv en alarm</button></div></form>
+  <h2>Eksempler</h2><div class="pform"><p style="margin-top:0">Eksemplerne viser, hvordan forsiden ser ud med medicin, opgaver, aftaler og Kirstens planer. De er markeret, så de kan fjernes igen med ét tryk. Jeres egne ting bliver liggende.</p><div class="row"><button type="button" class="pbtn primary" data-act="loadExamples">Indlæs eksempler</button><button type="button" class="pbtn" data-act="clearExamples">Fjern alle eksempler</button></div></div>
   <h2>Sikkerhedskopi</h2><div class="pform"><p class="${backupDue()?'banner':''}" style="margin-top:0">${backupDue()?'⚠︎ ':'✓ '}${backupStatus()}</p>
   <p>Alt gemmes kun på denne iPad. Hvis ikonet slettes fra hjemmeskærmen, eller iPaden går i stykker, forsvinder planer og billeder. Tag derfor en sikkerhedskopi <b>en gang om måneden</b> og gem den i <b>iCloud Drive</b>, eller send den til Emil. Samme fil kan bruges til at flytte alt til en ny iPad (tryk "Hent sikkerhedskopi" og vælg filen).</p>
   <div class="row"><button type="button" class="pbtn primary" data-act="export">⬇︎ Tag sikkerhedskopi</button><label class="pbtn" style="flex:0 0 auto;display:inline-block;cursor:pointer;font-size:18px">⬆︎ Hent sikkerhedskopi<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
@@ -973,7 +992,8 @@ document.addEventListener('click',async e=>{
     case 'skipNext':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=(a.skip||[]).filter(k=>k>=dkey(new Date()));a.skip.push(dkey(nextWeekly(a)));save();renderPlanner();toast('Aflyst én gang')}break}
     case 'unskip':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=[];save();renderPlanner()}break}
     case 'clearOldTasks':{const t=dkey(new Date());S.tasks=S.tasks.filter(x=>!(x.repeat==='once'&&x.date&&x.date<t));save();renderPlanner();break}
-    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne Mor, Emil og Oskar bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
+    case 'loadExamples':if(confirm('Læg eksempler ind (opgaver, medicin, aftaler, Kirstens planer og mærkedage)? Jeres egne ting bliver liggende, og eksemplerne kan fjernes igen.'))loadExamples();break;
+    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
     case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
     case 'clearMsg':S.message={text:'',at:Date.now()};save();renderPlanner();toast('Beskeden er fjernet');break;
