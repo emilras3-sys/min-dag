@@ -367,6 +367,32 @@ body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;bo
 #ovShow img{flex:1 1 0;min-height:0;width:calc(100% - 40px);max-width:calc(100% - 40px);max-height:none;object-fit:contain;border-radius:0}
 #ovShow .sbar{flex:none}
 #wPhoto .cap span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Rolige animationer (Emil 10/12). Langsom ease-out, ingen hop. */
+:root{--ease:cubic-bezier(.22,.61,.36,1)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes sinkOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(10px) scale(.985)}}
+@keyframes checkIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes softGlow{from{background:var(--row)}to{}}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ov:not([hidden]){animation:fadeIn .32s var(--ease)}
+.ov:not([hidden])>.sheet,#ovShow:not([hidden])>img{animation:riseIn .38s var(--ease)}
+.ov.leaving{animation:fadeOut .23s ease-in forwards}.ov.leaving>.sheet,#ovShow.leaving>img{animation:sinkOut .23s ease-in forwards}
+#planner.sheetmode:not([hidden]){animation:riseIn .36s var(--ease)}#planner.sheetmode.leaving{animation:sinkOut .23s ease-in forwards}
+.task.justdone,.med.justdone{animation:softGlow .6s var(--ease)}
+.task.justdone .box,.med.justdone .mi{animation:checkIn .45s var(--ease)}
+.task,.med,.eplus,.ebtn,.bigbtn,.person .pa a,.med button{transition:background-color .35s var(--ease),transform .15s var(--ease),opacity .3s}
+.task:active,.med button:active,.bigbtn:active,.person .pa a:active,.eplus:active{transform:scale(.98)}
+body.booted .col>.w,body.booted #wPeople{animation:cardIn .5s var(--ease) both}
+body.booted .c1>.w:nth-child(2),body.booted .c2>.w{animation-delay:.06s}body.booted .c3>.w{animation-delay:.12s}body.booted #wPeople{animation-delay:.18s}
+body.editmode .ebox{animation:fadeIn .3s var(--ease)}
+@keyframes praiseIn{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.praisepop{animation:praiseIn .45s var(--ease)!important;transition:opacity .5s var(--ease)}.praisepop.leaving{opacity:0}
+.toast{animation:toastIn .3s var(--ease)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -633,7 +659,7 @@ async function renderPhoto(){
 }
 
 const PRAISE=['Godt gået!','Flot klaret!','Sådan!','Godt husket!','Det var godt!'];
-function praise(){const el=document.createElement('div');el.className='praisepop';el.textContent='🌟 '+PRAISE[Math.floor(Math.random()*PRAISE.length)];document.body.appendChild(el);setTimeout(()=>el.remove(),2200);
+function praise(){const el=document.createElement('div');el.className='praisepop';el.textContent='🌟 '+PRAISE[Math.floor(Math.random()*PRAISE.length)];document.body.appendChild(el);setTimeout(()=>el.classList.add('leaving'),1700);setTimeout(()=>el.remove(),2300);
   if(actx){try{const t0=actx.currentTime;[523,784].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.25,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.4);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+.42)})}catch(e){}}}
 function renderMed(){
   const n=new Date(),k=dkey(n),now=hm(n),M=tasksFor(n).filter(t=>t.med),D=S.done[k]||{};
@@ -642,7 +668,7 @@ function renderMed(){
   for(const t of M){
     const done=!!D[t.id],late=!done&&t.time&&t.time<now;
     const when=done?`Taget kl. ${hm(new Date(D[t.id]))} ✓`:late?`Planlagt kl. ${t.time}`:t.time?whenWords(t.time):'I dag';
-    h+=`<div class="med ${done?'done':''} ${late?'late':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">Tryk når taget</button>`}</div>`;
+    h+=`<div class="med ${done?'done':''} ${late?'late':''} ${justDone===t.id?'justdone':''}"><span class="mi">${done?'✅':esc(t.icon||'💊')}</span><span class="mt"><b>${esc(t.title)}</b><span>${when}</span></span>${done?(Date.now()-D[t.id]<3*60000?`<button data-act="toggle" data-id="${t.id}">Fortryd</button>`:''):`<button data-act="toggle" data-id="${t.id}">Tryk når taget</button>`}</div>`;
   }
   return {h,n:M.length,c:M.filter(t=>D[t.id]).length};
 }
@@ -657,7 +683,7 @@ function renderTodo(){
   for(const t of T){
     const done=!!D[t.id],late=!done&&t.time&&t.time<now;
     const when=done?`Klaret kl. ${hm(new Date(D[t.id]))}${Date.now()-D[t.id]<3*60000?' · tryk igen for at fortryde':''}`:t.time?(late?`Planlagt kl. ${t.time}`:whenWords(t.time)):'I løbet af dagen';
-    h+=`<button class="task ${done?'done':''} ${late?'late':''}" data-act="toggle" data-id="${t.id}"><span class="box">✓</span><span class="txt"><span class="ttl">${t.icon?`<span class="ico">${esc(t.icon)}</span>`:''}${esc(t.title)}</span><span class="when">${when}${t.alarm&&!done?' 🔔':''}</span></span></button>`;
+    h+=`<button class="task ${done?'done':''} ${late?'late':''} ${justDone===t.id?'justdone':''}" data-act="toggle" data-id="${t.id}"><span class="box">✓</span><span class="txt"><span class="ttl">${t.icon?`<span class="ico">${esc(t.icon)}</span>`:''}${esc(t.title)}</span><span class="when">${when}${t.alarm&&!done?' 🔔':''}</span></span></button>`;
   }
   $('#wTodo').innerHTML=h;
 }
@@ -760,7 +786,7 @@ function renderAll(){
 
 
 /* ================= Redigering direkte på forsiden ================= */
-let editMode=false;
+let editMode=false,justDone=null;
 const SHEETS={tasks:'Opgaver og medicin',appts:'Fars aftaler',special:'Mærkedage',photos:'Billeder',people:'Hvem er hvem',msg:'Besked til far',settings:'Indstillinger'};
 function enterEdit(){editMode=true;plannerActive=Date.now();document.body.classList.add('editmode');renderAll();renderEditBar();decorateEdit()}
 function exitEdit(){editMode=false;document.body.classList.remove('editmode');if(!$('#planner').hidden){$('#planner').hidden=true;$('#planner').classList.remove('sheetmode')}editing=null;renderAll();renderEditBar()}
@@ -769,9 +795,9 @@ function renderEditBar(){
   r.innerHTML=editMode?`<div class="ebar"><span class="etxt">✏️ Redigering. Tryk på <b>+</b> for at tilføje, eller på en ting for at rette den.</span><button class="ebtn" data-act="eopen" data-tab="settings">${ic('gear')} Indstillinger</button><button class="ebtn primary" data-act="editDone">✓ Færdig</button></div>`
    :`<button class="planbtn" data-act="askPin">${ic('gear')} Planlæg</button>`;
 }
-function openSheet(t,id){plannerActive=Date.now();tab=t;editing=id?{tab:t,id}:null;const P=$('#planner');P.classList.add('sheetmode');P.hidden=false;
+function openSheet(t,id){plannerActive=Date.now();tab=t;editing=id?{tab:t,id}:null;const P=$('#planner');P.classList.remove('leaving');P.classList.add('sheetmode');P.hidden=false;
   $('#ptitle').textContent=t==='mom'?'Hvor er '+momName()+'?':(SHEETS[t]||'Planlæg');$('#pclose').textContent='✕ Luk';renderPlanner();P.scrollTop=0}
-function closeSheet(){const P=$('#planner');P.hidden=true;P.classList.remove('sheetmode');$('#ptitle').textContent='Planlægning';$('#pclose').textContent='◀ Tilbage til forsiden';editing=null;renderAll()}
+function closeSheet(){const P=$('#planner');animHide(P,()=>{P.classList.remove('sheetmode')});$('#ptitle').textContent='Planlægning';$('#pclose').textContent='◀ Tilbage til forsiden';editing=null;renderAll()}
 const EPLUS=[['#wTodo','tasks','Ny'],['#wPlan','appts','Aftale'],['#wPlan','special','🎂'],['#wMom','mom','Ny'],['#wMsg','msg','Skriv'],['#wPhoto','photos','Billeder'],['#wPeople','people','Person'],['#wClock','settings','By']];
 function decorateEdit(){
   if(!editMode)return;
@@ -816,8 +842,10 @@ function endDrag(){if(ghost){ghost.remove();ghost=null}if(!dragEl)return;dragEl.
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 
 /* ================= Overlays til far ================= */
-function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).hidden=false}
-function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])$(id).hidden=true;clearInterval(showTimer)}
+function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).classList.remove('leaving');$(id).hidden=false}
+function animHide(el,cb){if(!el||el.hidden){cb&&cb();return}if(reduceMotion()){el.hidden=true;cb&&cb();return}el.classList.add('leaving');setTimeout(()=>{if(!el.classList.contains('leaving'))return;el.classList.remove('leaving');el.hidden=true;cb&&cb()},230)}
+function reduceMotion(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])animHide($(id));clearInterval(showTimer)}
 let ovTimer=null;function autoClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(closeOv,ms)}
 function sheet(html){$('#sheetBody').innerHTML=html+'<button class="closebtn" data-act="closeOv">◀ Tilbage</button>';showOv('#ovSheet');$('#sheetBody').scrollTop=0;autoClose(90000)}
 function morningCheck(){
@@ -875,7 +903,7 @@ function say(txt){if(!S.settings.speak||!window.speechSynthesis)return;try{speec
 function showAlarm(t){
   alarmTask=t;const n=new Date();
   $('#alarmBody').innerHTML=`<div class="aico">${esc(t.icon||'🔔')}</div><div class="aclock">Klokken er ${hm(n)}</div><div class="atitle">${esc(t.title)}</div><button class="adone" data-act="alarmDone">✓ Klaret</button>${(S.snoozeN||{})[dkey(n)+t.id]>=2?'':'<button class="asnooze" data-act="alarmSnooze">Om lidt (10 minutter)</button>'}`;
-  $('#ovAlarm').hidden=false;alarmStarted=Date.now();
+  $('#ovAlarm').classList.remove('leaving');$('#ovAlarm').hidden=false;alarmStarted=Date.now();
   const mm=n.getMinutes(),speak=()=>say(`Klokken er ${n.getHours()}${mm?(mm<10?' nul ':' ')+mm:''}. ${S.settings.name+', '}det er tid til: ${t.title}.`);
   // Ringer i 20 sek., siger beskeden, ringer igen … i op til 3 minutter. Derefter igen efter 10 og 20 minutter. Efter 30 minutter lukker den stille.
   const cycle=()=>{if(!alarmTask)return;startRing(20,()=>{if(!alarmTask)return;speak();setTimeout(()=>{if(alarmTask&&Date.now()-cycleStart<3*60000)cycle()},6000)})};
@@ -883,7 +911,7 @@ function showAlarm(t){
   clearInterval(alarmLoop);const again=new Set([10,20]);
   alarmLoop=setInterval(()=>{const m=Math.floor((Date.now()-alarmStarted)/60000);if(again.has(m)){again.delete(m);cycleStart=Date.now()-2*60000;cycle()}if(m>=30)closeAlarm()},15000);
 }
-function closeAlarm(){clearInterval(alarmLoop);stopRing();try{speechSynthesis.cancel()}catch(e){}$('#ovAlarm').hidden=true;alarmTask=null}
+function closeAlarm(){clearInterval(alarmLoop);stopRing();try{speechSynthesis.cancel()}catch(e){}animHide($('#ovAlarm'));alarmTask=null}
 function checkAlarms(){
   if(alarmTask)return;
   const n=new Date(),k=dkey(n),now=hm(n);S.fired[k]=S.fired[k]||{};
@@ -1121,8 +1149,8 @@ document.addEventListener('click',async e=>{
   const act=b.dataset.act,id=b.dataset.id;
   if(b.tagName==='SELECT'||b.tagName==='INPUT')return;
   switch(act){
-    case 'start':unlockAudio();keepAwake();$('#ovStart').hidden=true;setTimeout(morningCheck,600);break;
-    case 'toggle':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(S.done[k][id]){if(Date.now()-S.done[k][id]<3*60000){delete S.done[k][id];save();renderTodo();renderNext()}break}S.done[k][id]=Date.now();delete S.snooze[id];save();renderTodo();renderNext();praise();break}
+    case 'start':unlockAudio();keepAwake();animHide($('#ovStart'));document.body.classList.add('booted');setTimeout(()=>document.body.classList.remove('booted'),1200);setTimeout(morningCheck,600);break;
+    case 'toggle':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(S.done[k][id]){if(Date.now()-S.done[k][id]<3*60000){delete S.done[k][id];save();renderTodo();renderNext()}break}S.done[k][id]=Date.now();justDone=id;delete S.snooze[id];save();renderTodo();renderNext();setTimeout(()=>justDone=null,900);praise();break}
     case 'undo':{const k=dkey(new Date());if(S.done[k])delete S.done[k][id];save();renderPlanner();toast('Afkrydsning fjernet');break}
     case 'openWeek':openWeek();break;
     case 'openShow':openShow();break;
