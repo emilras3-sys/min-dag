@@ -551,35 +551,18 @@ function exampleData(){
 /* Tekst rettet på iPaden. For billeder hjemmefra huskes det, hvilke felter der er rettet her, så næste hentning ikke skriver over dem. Tømmes et felt, må teksten hjemmefra komme igen. */
 function setPhotoText(p,f,v){v=v.trim();if((p[f]||'')===v)return;p[f]=v;if(p.net){p.own=p.own||{};if(v)p.own[f]=1;else delete p.own[f]}save();if(p.id===dayPhotoId)dayPhotoId=null}
 function photoText(p){const head=[p.place,p.year].filter(Boolean).map(esc).join(', ');return (head?`<b>${head}</b>`:'')+(p.caption?`<span>${esc(p.caption)}</span>`:'')}
-function exampleImage(){
-  const c=document.createElement('canvas');c.width=1200;c.height=800;const x=c.getContext('2d');
-  let g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'#7fb4dc');g.addColorStop(1,'#f6dcb4');x.fillStyle=g;x.fillRect(0,0,1200,440);
-  x.fillStyle='#fff3c4';x.beginPath();x.arc(860,250,70,0,7);x.fill();x.fillStyle='rgba(255,243,196,.35)';x.beginPath();x.arc(860,250,110,0,7);x.fill();
-  x.fillStyle='rgba(255,255,255,.8)';for(const [cx,cy,r] of [[220,140,46],[270,128,58],[330,142,44],[620,90,34],[660,82,44],[700,94,32]]){x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
-  g=x.createLinearGradient(0,430,0,560);g.addColorStop(0,'#4f8fb5');g.addColorStop(1,'#8cc0cf');x.fillStyle=g;x.fillRect(0,430,1200,140);
-  x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=4;for(let i=0;i<14;i++){const y=455+i*8,o=(i*97)%300;x.beginPath();x.moveTo(o,y);x.lineTo(o+120,y);x.moveTo(o+520,y+3);x.lineTo(o+600,y+3);x.stroke()}
-  x.fillStyle='#ead2a5';x.beginPath();x.moveTo(0,560);x.bezierCurveTo(300,540,700,585,1200,550);x.lineTo(1200,800);x.lineTo(0,800);x.fill();
-  x.fillStyle='#d9bd88';x.beginPath();x.moveTo(0,640);x.bezierCurveTo(250,600,420,690,700,650);x.bezierCurveTo(900,620,1050,660,1200,630);x.lineTo(1200,800);x.lineTo(0,800);x.fill();
-  x.strokeStyle='#7e8f55';x.lineWidth=3;for(let i=0;i<60;i++){const bx=30+i*19+(i%3)*5,by=650+((i*37)%40);x.beginPath();x.moveTo(bx,by);x.quadraticCurveTo(bx+6,by-30,bx+14,by-48);x.stroke()}
-  // badehus
-  x.fillStyle='#fbf7ee';x.fillRect(150,470,150,120);x.fillStyle='#c9473d';for(let i=0;i<5;i++)x.fillRect(150+i*32,470,14,120);
-  x.fillStyle='#8a2a20';x.beginPath();x.moveTo(135,472);x.lineTo(225,420);x.lineTo(315,472);x.fill();x.fillStyle='#3d3b37';x.fillRect(205,530,36,60);
-  // flag
-  x.fillStyle='#5b5b56';x.fillRect(372,380,5,215);x.fillStyle='#c8102e';x.fillRect(377,384,70,46);x.fillStyle='#fff';x.fillRect(377,402,70,9);x.fillRect(398,384,9,46);
-  // parasol og spand
-  x.fillStyle='#6c5a3e';x.fillRect(838,560,6,120);x.fillStyle='#f2c14e';x.beginPath();x.moveTo(740,575);x.quadraticCurveTo(841,480,942,575);x.fill();x.fillStyle='#e07a5f';x.beginPath();x.moveTo(790,575);x.quadraticCurveTo(841,505,892,575);x.fill();
-  x.fillStyle='#3d8fb5';x.beginPath();x.moveTo(960,700);x.lineTo(1010,700);x.lineTo(1000,750);x.lineTo(970,750);x.fill();
-  // måger
-  x.strokeStyle='#3d3b37';x.lineWidth=3;for(const [mx,my] of [[520,200],[570,170],[1000,150]]){x.beginPath();x.moveTo(mx-18,my);x.quadraticCurveTo(mx-9,my-10,mx,my);x.quadraticCurveTo(mx+9,my-10,mx+18,my);x.stroke()}
-  return c.toDataURL('image/jpeg',.86);
+/* Eksempelbilledet er taget ud af appen (Emil 22/12). Her fjernes det også fra iPads, der allerede har det. Familiens egne billeder har aldrig ex og røres ikke. */
+async function dropExamplePhoto(){
+  const X=S.photos.filter(p=>p.ex||p.id.startsWith('ph_ex_'));if(!X.length)return;
+  S.photos=S.photos.filter(p=>!X.includes(p));if(S.photoDay&&X.some(p=>p.id===S.photoDay.id))delete S.photoDay;
+  save();dayPhotoId=null;for(const p of X)await pDel(p.id);
 }
-async function loadExamplePhoto(){if(S.photos.some(p=>p.ex))return;try{const id='ph_ex_'+uid();await pPut(id,exampleImage());S.photos.unshift({id,ex:1,year:'1992',place:'Skagen',caption:'Eksempel: Sommerferie i det røde badehus. Vi badede hver dag, og du grillede pølser om aftenen.'});dayPhotoId=null;save();renderPhoto()}catch(e){}}
 function loadExamples(){
   const E=exampleData();
   S.tasks=S.tasks.filter(x=>!x.ex).concat(E.tasks);S.appts=S.appts.filter(x=>!x.ex).concat(E.appts);S.special=S.special.filter(x=>!x.ex).concat(E.special);
   if(!S.message.text||S.message.ex)S.message=E.message;
   for(const [name,relation] of [[momName(),'Din kone'],['Emil','Din søn'],['Oskar','']])if(!S.people.some(p=>p.name.toLowerCase()===name.toLowerCase()))S.people.push({id:uid(),name,relation,phone:'',facetime:'',photo:''});
-  S.setupHidden=false;save();renderPlanner();loadExamplePhoto();toast('Eksemplerne er lagt ind');
+  S.setupHidden=false;save();renderPlanner();toast('Eksemplerne er lagt ind');
 }
 function defaults(){
   const t=new Date();
@@ -749,7 +732,7 @@ function dayNo(){const t=new Date();return Math.floor(new Date(t.getFullYear(),t
 function todaysPhoto(){
   const P=S.photos,k=dkey(new Date());if(!P.length)return null;
   const pick=S.photoPick&&S.photoPick.date===k&&P.find(p=>p.id===S.photoPick.id);if(pick)return pick;
-  const kept=S.photoDay&&S.photoDay.date===k&&P.find(p=>p.id===S.photoDay.id);if(kept&&!kept.ex)return kept;
+  const kept=S.photoDay&&S.photoDay.date===k&&P.find(p=>p.id===S.photoDay.id);if(kept)return kept;
   const p=P[dayNo()%P.length];S.photoDay={date:k,id:p.id};save();return p;
 }
 async function renderPhoto(){
@@ -1074,7 +1057,7 @@ function renderPlanner(){
   const f={tasks:pTasks,appts:pAppts,mom:pMom,special:pSpecial,photos:pPhotos,people:pPeople,msg:pMsg,settings:pSettings}[tab];
   const tm=addDays(new Date(),1),tmA=apptsFor(tm);
   const bk=backupDue()&&tab!=='settings'?`<div class="banner">💾 ${backupStatus()} Tag en ny, så intet går tabt. <button class="pbtn" data-act="tab" data-tab="settings">Tag sikkerhedskopi</button></div>`:'';
-  const hasEx=S.photos.some(x=>x.ex)||S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
+  const hasEx=S.tasks.some(x=>x.ex)||S.appts.some(x=>x.ex)||S.special.some(x=>x.ex)||S.message.ex;
   const steps=[[S.settings.pin!=='1234','Skift koden til Planlæg','settings'],[S.settings.name!=='Henrik'||S.setupNameOk,'Skriv hvad forsiden skal kalde ham','settings'],[!hasEx,'Fjern eksemplerne','tasks'],[S.tasks.some(x=>x.med&&!x.ex),'Tilføj hans medicin med tider og alarm','tasks'],[S.people.some(p=>p.phone),'Skriv telefonnumre under Hvem er hvem','people'],[S.photos.filter(p=>!p.ex).length>=5,'Tilføj mindst 5 familiebilleder','photos'],[S.special.some(x=>!x.ex),'Tilføj familiens fødselsdage','special'],[!!S.lastBackup,'Tag den første sikkerhedskopi','settings']];
   const left=steps.filter(x=>!x[0]);
   const intro=left.length&&!S.setupHidden?`<div class="pform" style="margin:12px 0"><h2 style="margin-top:0">Kom i gang (${steps.length-left.length} af ${steps.length})</h2><ul class="plist">${steps.map(([ok,t,tb])=>`<li class="${ok?'ok':''}"><span class="grow">${ok?'✅':'⬜'} ${t}</span>${ok?'':`<button data-act="tab" data-tab="${tb}">Gå dertil</button>`}</li>`).join('')}</ul>${hasEx?'<p><button class="pbtn primary" data-act="clearExamples">Fjern alle eksempler</button></p>':''}<p><button class="pbtn" data-act="hideSetup">Skjul listen</button></p></div>`:'';
@@ -1269,7 +1252,7 @@ async function importData(file){
   try{const j=JSON.parse(await file.text());if(j.app!=='mindag')throw 0;
     if(!confirm('Erstat alt på denne iPad med sikkerhedskopien?'))return;
     for(const[id,d]of Object.entries(j.photos||{}))await pPut(id,d);
-    S=Object.assign(defaults(),j.data,{settings:Object.assign(defaults().settings,(j.data||{}).settings||{})});save();dayPhotoId=null;renderPlanner();toast('Sikkerhedskopien er hentet');
+    S=Object.assign(defaults(),j.data,{settings:Object.assign(defaults().settings,(j.data||{}).settings||{})});save();dayPhotoId=null;await dropExamplePhoto();renderPlanner();toast('Sikkerhedskopien er hentet');
   }catch(e){alert('Filen kunne ikke læses som en sikkerhedskopi.')}
 }
 
@@ -1320,7 +1303,7 @@ document.addEventListener('click',async e=>{
     case 'resetLayout':if(confirm('Sæt kortene tilbage på deres oprindelige pladser og farver?')){delete S.layout;delete S.colors;save();applyLayout();renderAll();toast('Layoutet er nulstillet')}break;
     case 'ecolor':{const c=b.closest('.w');if(c&&editMode){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
     case 'findCity':{const v=($('#f [name=city]')||{}).value||'';b.disabled=true;b.textContent='Søger…';await findCity(v);break}
-    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);for(const p of S.photos.filter(x=>x.ex))pDel(p.id);S.photos=S.photos.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
+    case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
     case 'clearOldAppts':{const t=dkey(new Date());S.appts=S.appts.filter(x=>x.repeat==='weekly'||x.date>=t);save();renderPlanner();break}
     case 'clearMsg':S.message={text:'',at:Date.now()};save();renderPlanner();toast('Beskeden er fjernet');break;
@@ -1351,7 +1334,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ================= Start ================= */
 $('#startGreet').textContent=`${greeting(new Date().getHours())} ${S.settings.name}`;
 if(!S.created)S.created=Date.now();
-applyLayout();save();renderAll();fetchWeather();
+dropExamplePhoto();applyLayout();save();renderAll();fetchWeather();
 setInterval(()=>fetchWeather(),10*60000);
 syncPhotos();setInterval(syncPhotos,10*60000);
 /* Bed iPaden om at passe på data, så de ikke ryddes ved pladsmangel */
