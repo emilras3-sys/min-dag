@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Min dag: billeder hjemmefra</title>
+<link rel="icon" href="icon-512.png">
+<style>
+:root{--bg:#f1f0ec;--surface:#fbfaf8;--ink:#1c1c1a;--muted:#3d3b37;--sage:#cfdcc4;--rose:#ecdbd3;--line:#d8d4ca}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,"Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:30px;margin:0 0 6px;font-weight:600}h2{font-size:21px;margin:0 0 8px;font-weight:600}
+p{margin:0 0 12px}.muted{color:var(--muted)}a{color:inherit}
+.card{background:var(--surface);border-radius:24px;padding:24px;margin-top:20px}
+button,.btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button.primary,.btn.primary{background:#1f1f1d;color:#fff;border-color:#1f1f1d}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,.btn:focus-within{outline:3px solid #5b7fa6;outline-offset:2px}
+input[type=text],input[type=password]{width:100%;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font:inherit;background:#fff;color:var(--ink)}
+ol{padding-left:22px;margin:0}ol>li{margin-bottom:20px}
+#drop{border:2px dashed #a9a598;text-align:center;padding:36px 20px}#drop.over{background:var(--sage)}
+#status{min-height:26px;margin:14px 0 0;font-weight:600}
+#status.err{background:var(--rose);border-radius:14px;padding:10px 14px}
+#list{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:16px}
+#list li{background:var(--surface);border-radius:24px;padding:16px;display:grid;grid-template-columns:240px 1fr;gap:18px}
+#list li.today{background:var(--sage)}
+#list img,.noimg{width:100%;height:180px;object-fit:cover;border-radius:16px;background:var(--rose);display:block}
+.f{display:grid;grid-template-columns:120px 1fr;gap:10px;align-content:start}.f label{font-size:14px;color:var(--muted)}.f .wide{grid-column:1/-1}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:640px){#list li{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>Billeder til fars iPad</h1>
+<p class="muted">Billederne ligger i et privat lager på GitHub. iPaden henter dem selv, normalt inden for 10 minutter, når appen er åben og har internet.</p>
+
+<section class="card" id="setup" hidden>
+  <h2>Sæt det op én gang</h2>
+  <ol>
+    <li><p><b>Lav det private lager.</b> Navnet skal være <b>min-dag-billeder</b>, og det skal stå på <b>Private</b>.</p><a class="btn" target="_blank" rel="noopener" href="https://github.com/new?name=min-dag-billeder&visibility=private">Opret lageret</a></li>
+    <li><p><b>Lav nøglen til denne computer.</b> Vælg <b>Only select repositories</b> og derefter <b>min-dag-billeder</b>. Tryk Generate token, kopiér nøglen, og sæt den ind her.</p><p><a class="btn" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=Min+dag+pc&expires_in=none&contents=write">Lav pc-nøglen</a></p>
+      <form id="keyForm"><label>Pc-nøgle<input type="password" id="key" autocomplete="off" placeholder="github_pat_…"></label><p style="margin-top:12px"><button class="primary">Gem på denne computer</button></p></form></li>
+  </ol>
+  <p class="muted">Brug kun din egen computer. Nøglen gemmes i denne browser og giver adgang til at ændre billederne.</p>
+</section>
+
+<section id="app" hidden>
+  <div class="card" id="drop">
+    <h2>Træk billeder hertil</h2>
+    <p class="muted">Eller vælg dem på computeren. De bliver gjort mindre, og skjulte oplysninger som GPS-sted fjernes.</p>
+    <label class="btn primary">Vælg billeder<input type="file" id="files" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  </div>
+</section>
+<p id="status" role="status" aria-live="polite"></p>
+<ul id="list"></ul>
+
+<section class="card" id="more" hidden>
+  <h2>Kobl iPaden til</h2>
+  <p>Lav en særskilt nøgle, som kun kan læse. Vælg igen <b>Only select repositories</b> og <b>min-dag-billeder</b>. Send nøglen til iPaden, og sæt den ind i appen under <b>Planlæg → Indstillinger → Billeder hjemmefra</b>. Slet beskeden bagefter.</p>
+  <p><a class="btn" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=Min+dag+iPad&expires_in=none&contents=read">Lav iPad-nøglen</a></p>
+  <p class="muted">Bliver iPaden væk, kan du slette dens nøgle på <a target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens">GitHub</a>. Billeder, du sletter her, forsvinder fra iPaden, men findes stadig i det private lagers historik.</p>
+  <button id="logout">Glem nøglen på denne computer</button>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),KEY='mindag-pcnoegle';
+const API='https://api.github.com/repos/'+(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'emilras3-sys')+'/min-dag-billeder';
+let key=localStorage.getItem(KEY)||'',data={v:1,photos:[],today:null};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const newId=()=>'net_'+[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function say(t,err){const s=$('#status');s.textContent=t||'';s.classList.toggle('err',!!err)}
+function why(e){
+  if(e.status===401)return 'Nøglen virker ikke længere. Tryk "Glem nøglen", og lav en ny.';
+  if(e.status===403||e.status===404)return 'Nøglen har ikke adgang til min-dag-billeder. Tjek, at lageret findes, og at nøglen må læse og skrive (Contents: Read and write).';
+  if(e.status)return 'GitHub svarede med fejl '+e.status+'. Prøv igen om lidt.';
+  return e.message==='Failed to fetch'?'Der er ikke forbindelse til GitHub. Tjek internettet.':e.message;
+}
+async function gh(path,opt={}){
+  const r=await fetch(API+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+key,Accept:opt.accept||'application/vnd.github+json'}});
+  if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}
+  return r;
+}
+const b64=t=>{let s='';for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)};
+const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function readList(){
+  try{const j=await(await gh('/contents/liste.json')).json();const d=JSON.parse(unb64(j.content));if(!Array.isArray(d.photos))throw new Error('Billedlisten kunne ikke læses');return{sha:j.sha,d}}
+  catch(e){if(e.status===404)return{d:{v:1,photos:[],today:null}};throw e}
+}
+// Hent altid den nyeste liste før en ændring, og prøv igen, hvis en anden nåede at ændre den.
+async function change(fn,message){
+  for(let i=0;;i++){
+    const{sha,d}=await readList();fn(d);
+    try{await gh('/contents/liste.json',{method:'PUT',body:JSON.stringify({message,content:b64(JSON.stringify(d,null,1)),...(sha?{sha}:{})})});data=d;return}
+    catch(e){if((e.status===409||e.status===422)&&i<4){await new Promise(r=>setTimeout(r,600*(i+1)));continue}throw e}
+  }
+}
+// Ændringer sendes én ad gangen.
+let queue=Promise.resolve();
+function run(fn){queue=queue.then(async()=>{try{await fn()}catch(e){say(why(e),true)}});return queue}
+
+async function shrink(file,max=1600){
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
+  catch(e){throw new Error(/\.hei[cf]$/i.test(file.name)?`${file.name} er i iPhone-formatet HEIC, som browseren ikke kan åbne. Gem det som JPG først.`:`${file.name} kunne ikke åbnes som billede.`)}
+  const s=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);bmp.close();
+  return c.toDataURL('image/jpeg',.82).split(',')[1];
+}
+function upload(files){
+  files=[...files];if(!files.length)return;
+  run(async()=>{
+    const done=[],bad=[];
+    for(const[i,f]of files.entries()){
+      say(`Sender billede ${i+1} af ${files.length}…`);
+      try{const content=await shrink(f),id=newId();await gh('/contents/billeder/'+id+'.jpg',{method:'PUT',body:JSON.stringify({message:'Nyt billede',content})});done.push({id,rev:Date.now(),year:'',place:'',caption:''})}
+      catch(e){bad.push(e.status||e.message==='Failed to fetch'?`${f.name}: ${why(e)}`:e.message)}
+    }
+    if(done.length){await change(d=>d.photos.unshift(...done),'Billeder tilføjet');draw()}
+    say([done.length?`${done.length} ${done.length===1?'billede':'billeder'} sendt. Skriv gerne år, sted og en lille historie.`:'',...bad].filter(Boolean).join(' '),bad.length>0);
+  });
+}
+const urls={};
+async function loadImg(img){
+  const id=img.dataset.id;
+  try{if(!urls[id])urls[id]=URL.createObjectURL(new Blob([await(await gh('/contents/billeder/'+id+'.jpg',{accept:'application/vnd.github.raw+json'})).blob()],{type:'image/jpeg'}));img.src=urls[id]}catch(e){img.alt='Billedet kunne ikke hentes'}
+}
+const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);loadImg(e.target)}}),{rootMargin:'400px'});
+function field(p,f,label,ph,wide){
+  const l=document.createElement('label'),i=document.createElement('input');l.textContent=label;if(wide)l.className='wide';
+  i.type='text';i.value=p[f]||'';i.placeholder=ph;
+  i.onchange=()=>{const v=i.value.trim();p[f]=v;run(async()=>{say('Gemmer…');await change(d=>{const x=d.photos.find(x=>x.id===p.id);if(x){x[f]=v;x.rev=Date.now()}},'Tekst rettet');say('Gemt.')})};
+  l.append(i);return l;
+}
+function draw(){
+  const ul=$('#list');ul.textContent='';
+  const t=data.today&&data.today.date===today()?data.today.id:null;
+  for(const p of data.photos){
+    const li=document.createElement('li'),img=document.createElement('img'),box=document.createElement('div'),acts=document.createElement('div');
+    img.alt=p.caption||'';img.dataset.id=p.id;seen.observe(img);
+    const pick=document.createElement('button'),del=document.createElement('button');
+    if(p.id===t){li.className='today';pick.textContent='✓ Vises i dag';pick.disabled=true}else pick.textContent='Vis på iPaden i dag';
+    pick.onclick=()=>{pick.disabled=true;run(async()=>{say('Gemmer…');try{await change(d=>{d.today={id:p.id,date:today()}},'Dagens billede valgt')}finally{draw()}say('Billedet kommer på iPaden, næste gang den henter.')})};
+    del.textContent='Slet';
+    del.onclick=()=>{if(!confirm('Slet billedet? Det forsvinder også fra iPaden.'))return;run(async()=>{say('Sletter…');
+      await change(d=>{d.photos=d.photos.filter(x=>x.id!==p.id);if(d.today&&d.today.id===p.id)d.today=null},'Billede slettet');draw();
+      const j=await(await gh('/contents/billeder/'+p.id+'.jpg')).json();await gh('/contents/billeder/'+p.id+'.jpg',{method:'DELETE',body:JSON.stringify({message:'Billede slettet',sha:j.sha})});say('Slettet.')})};
+    acts.className='acts wide';acts.append(pick,del);box.className='f';
+    box.append(field(p,'year','År','Fx 1992'),field(p,'place','Sted','Fx Skagen'),field(p,'caption','Hvad skete der?','Fx Sommerferie med hele familien',true),acts);
+    li.append(img,box);ul.append(li);
+  }
+}
+function show(on){$('#setup').hidden=on;$('#app').hidden=$('#more').hidden=!on;if(!on)$('#list').textContent=''}
+async function start(){
+  if(!key){show(false);return false}
+  say('Henter billeder…');
+  try{
+    const repo=await(await gh('')).json();
+    // Sikkerhedsnet: brug aldrig lageret, hvis det er offentligt.
+    if(repo.private!==true){show(false);say('Stop: min-dag-billeder er offentligt. Skift det til Private under Settings på GitHub, før du lægger billeder op.',true);return false}
+    data=(await readList()).d;show(true);draw();say(data.photos.length?'':'Der er ingen billeder endnu.');return true;
+  }catch(e){if(e.status)show(false);else $('#more').hidden=false;say(why(e),true);return false}
+}
+$('#keyForm').onsubmit=async e=>{e.preventDefault();key=$('#key').value.trim();if(!key)return;if(await start()){localStorage.setItem(KEY,key);$('#key').value=''}};
+$('#logout').onclick=()=>{localStorage.removeItem(KEY);key='';data={v:1,photos:[],today:null};show(false);say('Nøglen er glemt på denne computer.')};
+$('#files').onchange=e=>{upload(e.target.files);e.target.value=''};
+const drop=$('#drop');
+for(const ev of ['dragover','drop'])document.addEventListener(ev,e=>e.preventDefault());
+drop.addEventListener('dragover',()=>drop.classList.add('over'));drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{drop.classList.remove('over');upload(e.dataTransfer.files)});
+start();
+</script>
+</body>
+</html>
