@@ -363,9 +363,16 @@ body.isdragging .col{outline:2px dashed rgba(31,31,29,.25);outline-offset:4px;bo
 .pfields{display:flex;flex-direction:column;gap:6px}.prow{display:flex;gap:6px}
 #wPhoto .cap b{font-weight:600}#wPhoto .cap span{font-weight:400;font-size:.9em}
 #ovShow .scap b{display:block;font-size:30px}#ovShow #showCap{max-width:900px;line-height:1.35;flex:none}
-#ovShow{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))}#ovShow #showTop{flex:none;min-height:0;font-size:18px;padding:6px}
+#ovShow{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))}#ovShow #showTop{flex:none;min-height:36px;font-size:18px;padding:6px}
 #ovShow img{flex:1 1 0;min-height:0;width:calc(100% - 40px);max-width:calc(100% - 40px);max-height:none;object-fit:contain;border-radius:0}
 #ovShow .sbar{flex:none}
+/* Pile i siderne: egen plads ved siden af billedet, så de aldrig dækker et ansigt. Fast højde, så de ikke flytter sig fra billede til billede. */
+#ovShow.multi img{width:calc(100% - 216px);max-width:calc(100% - 216px)}
+#ovShow .snav{position:absolute;top:44%;transform:translateY(-50%);width:80px;height:120px;border:0;border-radius:999px;background:#f2f0ea;color:#1d1d1b;display:none;place-items:center;padding:0;touch-action:manipulation}
+#ovShow.multi .snav{display:grid}#ovShow .snav .ic{width:44px;height:44px;stroke-width:2.2}
+#ovShow .snav:active{background:#d6d3ca}
+#ovShow .sprev{left:14px}#ovShow .snext{right:14px}
+@media (max-width:900px){#ovShow.multi img{width:calc(100% - 168px);max-width:calc(100% - 168px)}#ovShow .snav{width:64px;height:112px}#ovShow .sprev{left:10px}#ovShow .snext{right:10px}}
 #wPhoto .cap span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 /* Rolige animationer (Emil 10/12). Langsom ease-out, ingen hop. */
@@ -422,6 +429,8 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 <div class="ov" id="ovShow" hidden>
   <div class="scap" id="showTop"></div>
   <img id="showImg" alt="">
+  <button class="snav sprev" data-act="showPrev" aria-label="Forrige billede"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="snav snext" data-act="showNext" aria-label="Næste billede"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <div class="scap" id="showCap"></div>
   <div class="sbar"><button class="sclose" data-act="closeOv">✕ Luk</button></div>
 </div>
@@ -853,7 +862,7 @@ function renderAll(){
 let editMode=false,justDone=null;
 const SHEETS={tasks:'Opgaver og medicin',appts:'Fars aftaler',special:'Mærkedage',photos:'Billeder',people:'Hvem er hvem',msg:'Besked til far',settings:'Indstillinger'};
 function enterEdit(){editMode=true;plannerActive=Date.now();document.body.classList.add('editmode');renderAll();renderEditBar();decorateEdit()}
-function exitEdit(){editMode=false;document.body.classList.remove('editmode');if(!$('#planner').hidden){$('#planner').hidden=true;$('#planner').classList.remove('sheetmode')}editing=null;renderAll();renderEditBar()}
+function exitEdit(){editMode=false;document.body.classList.remove('editmode');document.querySelectorAll('#home .ebox').forEach(b=>b.remove());if(!$('#planner').hidden){$('#planner').hidden=true;$('#planner').classList.remove('sheetmode')}editing=null;renderAll();renderEditBar()}
 function renderEditBar(){
   const r=$('#planrow');
   r.innerHTML=editMode?`<div class="ebar"><span class="etxt">✏️ Redigering. Tryk på <b>+</b> for at tilføje, eller på en ting for at rette den.</span><button class="ebtn" data-act="eopen" data-tab="settings">${ic('gear')} Indstillinger</button><button class="ebtn primary" data-act="editDone">✓ Færdig</button></div>`
@@ -909,7 +918,7 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).classList.remove('leaving');$(id).hidden=false}
 function animHide(el,cb){if(!el||el.hidden){cb&&cb();return}if(reduceMotion()){el.hidden=true;cb&&cb();return}el.classList.add('leaving');setTimeout(()=>{if(!el.classList.contains('leaving'))return;el.classList.remove('leaving');el.hidden=true;cb&&cb()},230)}
 function reduceMotion(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches}
-function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])animHide($(id));clearInterval(showTimer)}
+function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])animHide($(id))}
 let ovTimer=null;function autoClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(closeOv,ms)}
 function sheet(html){$('#sheetBody').innerHTML=html+'<button class="closebtn" data-act="closeOv">◀ Tilbage</button>';showOv('#ovSheet');$('#sheetBody').scrollTop=0;autoClose(90000)}
 function morningCheck(){
@@ -938,16 +947,26 @@ function openWeek(){
   }
   sheet(h+'</div>');
 }
-let showIdx=0,showTimer=null;
+/* Det store billede starter altid på dagens billede. Pilene (eller et stryg) bladrer kun her; forsiden viser stadig kun dagens billede. */
+let showId=null;
 async function openShow(){
-  if(!S.photos.length)return;
-  showIdx=S.photos.indexOf(todaysPhoto());showOv('#ovShow');autoClose(5*60000);await showAt(0);
-  clearInterval(showTimer);
+  const p=todaysPhoto();if(!p)return;
+  showId=p.id;await showAt(0);showOv('#ovShow');autoClose(5*60000);
 }
 async function showAt(step){
-  const L=S.photos.length;if(!L)return;showIdx=(showIdx+step+L)%L;const p=S.photos[showIdx];
-  $('#showImg').src=(await pGet(p.id))||'';$('#showCap').innerHTML=photoText(p);$('#showTop').textContent='Dagens billede';
+  const P=S.photos,L=P.length;if(!L)return;
+  const i=P.findIndex(x=>x.id===showId),today=todaysPhoto(),p=i<0?today:P[(i+step+L)%L];showId=p.id;
+  const src=(await pGet(p.id))||'';if(showId!==p.id)return; // der er trykket videre imens
+  $('#ovShow').classList.toggle('multi',L>1);
+  $('#showImg').src=src;$('#showCap').innerHTML=photoText(p);$('#showTop').textContent=p.id===today.id?'Dagens billede':'';
 }
+function flipShow(step){autoClose(5*60000);showAt(step)}
+let swipeFrom=null;
+$('#ovShow').addEventListener('touchstart',e=>{const t=e.touches[0];swipeFrom=e.touches.length===1?{x:t.clientX,y:t.clientY}:null},{passive:true});
+$('#ovShow').addEventListener('touchend',e=>{
+  if(!swipeFrom)return;const t=e.changedTouches[0],dx=t.clientX-swipeFrom.x,dy=t.clientY-swipeFrom.y;swipeFrom=null;
+  if(S.photos.length>1&&Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))flipShow(dx<0?1:-1);
+},{passive:true});
 
 /* ================= Alarm, lyd og tale ================= */
 let actx=null,alarmTask=null,alarmLoop=null,alarmStarted=0;
@@ -1090,7 +1109,7 @@ function pSpecial(){
   return h+'</ul>';
 }
 function pPhotos(){
-  let h=`<div class="pform"><h2 style="margin-top:0">Tilføj billeder</h2><p>Vælg et eller flere billeder fra iPaden. De bliver gjort mindre automatisk, så der er plads til mange. Hver dag vises et nyt billede på forsiden, og far kan trykke på det for at se det stort. Skriv gerne <b>år</b>, <b>sted</b> og lidt om, hvad der skete. Det står under billedet og hjælper far med at huske.</p>
+  let h=`<div class="pform"><h2 style="margin-top:0">Tilføj billeder</h2><p>Vælg et eller flere billeder fra iPaden. De bliver gjort mindre automatisk, så der er plads til mange. Hver dag vises et nyt billede på forsiden, og far kan trykke på det for at se det stort og bladre i alle billederne med pilene. Skriv gerne <b>år</b>, <b>sted</b> og lidt om, hvad der skete. Det står under billedet og hjælper far med at huske.</p>
   <label class="pbtn primary" style="display:inline-block;cursor:pointer">📷 Vælg billeder<input type="file" accept="image/*" multiple data-act="addPhotos" hidden></label> <span id="photoStatus"></span></div>
   <h2>Billeder (${S.photos.length})</h2><ul class="plist">`;
   S.photos.forEach((p,i)=>{h+=`<li><img data-thumb="${p.id}" alt=""><span class="grow pfields"><span class="prow"><input data-act="pfield" data-f="year" data-id="${p.id}" value="${esc(p.year||'')}" placeholder="År, fx 1992" inputmode="numeric" style="flex:0 0 120px"><input data-act="pfield" data-f="place" data-id="${p.id}" value="${esc(p.place||'')}" placeholder="Hvor, fx Skagen" style="flex:1"></span><input data-act="pfield" data-f="caption" data-id="${p.id}" value="${esc(p.caption||'')}" placeholder="Hvad skete der? Fx Sommerferie med hele familien. Emil var 6 år." style="width:100%"></span><button data-act="photoUp" data-id="${p.id}" ${i?'':'disabled'}>▲</button><button data-act="del" data-id="${p.id}">Slet</button></li>`});
@@ -1221,15 +1240,15 @@ document.addEventListener('click',async e=>{
     case 'undo':{const k=dkey(new Date());if(S.done[k])delete S.done[k][id];save();renderPlanner();toast('Afkrydsning fjernet');break}
     case 'openWeek':openWeek();break;
     case 'openShow':openShow();break;
-    case 'showPrev':clearInterval(showTimer);showAt(-1);break;
-    case 'showNext':clearInterval(showTimer);showAt(1);break;
+    case 'showPrev':flipShow(-1);break;
+    case 'showNext':flipShow(1);break;
     case 'closeOv':closeOv();break;
     case 'alarmDone':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(alarmTask&&alarmTask.id!=='test')S.done[k][alarmTask.id]=Date.now();save();closeAlarm();renderTodo();break}
     case 'alarmSnooze':if(alarmTask&&alarmTask.id!=='test'){const sk=dkey(new Date())+alarmTask.id;S.snoozeN=S.snoozeN||{};for(const k in S.snoozeN)if(k.slice(0,10)<dkey(new Date()))delete S.snoozeN[k];S.snoozeN[sk]=(S.snoozeN[sk]||0)+1;S.snooze[alarmTask.id]=Date.now()+10*60000;save()}closeAlarm();break;
     case 'askPin':$('#pinInput').value='';$('#pinErr').textContent='';showOv('#ovPin');setTimeout(()=>$('#pinInput').focus(),50);break;
     case 'checkPin':if($('#pinInput').value===S.settings.pin){closeOv();enterEdit()}else $('#pinErr').textContent='Forkert kode';break;
     case 'closePlanner':if($('#planner').classList.contains('sheetmode'))closeSheet();else closePlanner();break;
-    case 'eopen':openSheet(b.dataset.tab,null);break;
+    case 'eopen':if(editMode)openSheet(b.dataset.tab,null);break;
     case 'editDone':exitEdit();toast('Låst igen');break;
     case 'tab':tab=b.dataset.tab;editing=null;renderPlanner();window.scrollTo(0,0);$('#planner').scrollTop=0;break;
     case 'edit':editing={tab,id};renderPlanner();$('#planner').scrollTop=0;break;
@@ -1248,7 +1267,7 @@ document.addEventListener('click',async e=>{
     case 'clearOldTasks':{const t=dkey(new Date());S.tasks=S.tasks.filter(x=>!(x.repeat==='once'&&x.date&&x.date<t));save();renderPlanner();break}
     case 'loadExamples':if(confirm('Læg eksempler ind (opgaver, medicin, aftaler, Kirstens planer og mærkedage)? Jeres egne ting bliver liggende, og eksemplerne kan fjernes igen.'))loadExamples();break;
     case 'resetLayout':if(confirm('Sæt kortene tilbage på deres oprindelige pladser og farver?')){delete S.layout;delete S.colors;save();applyLayout();renderAll();toast('Layoutet er nulstillet')}break;
-    case 'ecolor':{const c=b.closest('.w');if(c){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
+    case 'ecolor':{const c=b.closest('.w');if(c&&editMode){const ids=COLORS.map(x=>x[0]);S.colors=S.colors||{};const curc=S.colors[c.id]||DEFCOLOR[c.id]||'surface';S.colors[c.id]=ids[(ids.indexOf(curc)+1)%ids.length];save();paintCards()}break}
     case 'findCity':{const v=($('#f [name=city]')||{}).value||'';b.disabled=true;b.textContent='Søger…';await findCity(v);break}
     case 'clearExamples':if(confirm('Fjern alle eksempel-opgaver, -aftaler, -mærkedage og eksempelbeskeden? Personerne under Hvem er hvem bliver.')){S.tasks=S.tasks.filter(x=>!x.ex);S.appts=S.appts.filter(x=>!x.ex);for(const p of S.photos.filter(x=>x.ex))pDel(p.id);S.photos=S.photos.filter(x=>!x.ex);S.special=S.special.filter(x=>!x.ex);if(S.message.ex)S.message={text:'',at:Date.now()};save();renderPlanner();toast('Eksemplerne er fjernet')}break;
     case 'hideSetup':S.setupHidden=true;save();renderPlanner();break;
