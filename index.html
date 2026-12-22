@@ -408,12 +408,9 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 #showForm>label{flex:none}#showForm textarea{min-height:96px;display:block}
 #ovShow.writing .snav,#ovShow.writing .sbar,#ovShow.writing .scap{display:none}#ovShow.writing img{margin-bottom:20px}
 
-/* Planlæg (Emil 22/12): på iPad et lille tandhjul i hjørnet af ur-kortet, så rækken nederst ikke tager plads. Rækken bruges kun til bjælken under redigering. */
-.cgear{display:none}
+/* Planlæg (Emil 22/12): på iPad åbnes den med et stryg opad på forsiden, uden synlig knap. Rækken nederst bruges kun til bjælken under redigering. */
 @media (min-width:760px) and (min-height:600px){
- #wClock{position:relative}
- body:not(.editmode) .cgear{display:grid;place-items:center;position:absolute;top:6px;right:6px;width:48px;height:48px;border:0;border-radius:50%;padding:0;background:transparent;color:var(--muted);z-index:2}
- .cgear .ic{width:24px;height:24px}
+ #wClock{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
  body.editmode .col{overflow-y:auto}
  body:not(.editmode) .planrow{display:none!important}
  body:not(.editmode) .grid{height:100vh;height:100dvh;padding-bottom:max(18px,env(safe-area-inset-bottom))}
@@ -722,7 +719,7 @@ function renderNext(){
   const x=items[0];el.hidden=!x;if(x)el.textContent=`${whenWords(x.time)}: ${x.text}`;
 }
 function renderClockShell(){
-  $('#wClock').innerHTML=`<button class="cgear" data-act="askPin" aria-label="Planlæg">${ic('gear')}</button><div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div><div id="wWx"></div>`;
+  $('#wClock').innerHTML=`<div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div><div id="wWx"></div>`;
   lastMinute='';
 }
 
@@ -737,7 +734,7 @@ function todaysPhoto(){
 }
 async function renderPhoto(){
   const el=$('#wPhoto');const P=S.photos;
-  if(!P.length){el.innerHTML=`<div class="ph"><div><span class="ibub" style="width:84px;height:84px">${ic('camera')}</span><p>Her kommer dagens billede.</p><small>Tilføj familiebilleder under Planlæg → Billeder</small></div></div>`;return}
+  if(!P.length){el.innerHTML=`<div class="ph"><div><span class="ibub" style="width:84px;height:84px">${ic('camera')}</span><p>Her kommer dagens billede.</p><small>Tilføj familiebilleder under Planlæg (stryg op på skærmen)</small></div></div>`;return}
   const p=todaysPhoto();
   if(dayPhotoId===p.id&&el.querySelector('img'))return;
   dayPhotoId=p.id;
@@ -856,7 +853,7 @@ function renderMsg(){
 }
 async function renderPeople(){
   const P=S.people;
-  if(!P.length){$('#wPeople').innerHTML='<h2>Hvem er hvem</h2><p class="empty">Tilføj familie og venner under ⚙︎ Planlæg.</p>';return}
+  if(!P.length){$('#wPeople').innerHTML='<h2>Hvem er hvem</h2><p class="empty">Tilføj familie og venner under Planlæg (stryg op på skærmen).</p>';return}
   let h=`<h2>${ic('phone',1)} Ring til</h2><div class="people">`;
   for(const p of P){
     const tel=(p.phone||'').replace(/[^\d+]/g,''),ft=(p.facetime||p.phone||'').replace(/\s/g,'');
@@ -1256,6 +1253,24 @@ async function importData(file){
   }catch(e){alert('Filen kunne ikke læses som en sikkerhedskopi.')}
 }
 
+/* ================= Åbn Planlæg uden synlig knap (iPad) =================
+   Et stryg opad på forsiden viser kodefeltet. Det tæller ikke, hvis det starter i en liste, der kan rulle, eller helt nede ved kanten, hvor iPadOS selv bruger stryget.
+   Reserve: hold en finger på uret i halvandet sekund. */
+function askPin(){$('#pinInput').value='';$('#pinErr').textContent='';showOv('#ovPin');autoClose(60000);setTimeout(()=>$('#pinInput').focus(),50)}
+function homeIsFree(){return !editMode&&matchMedia('(min-width:760px) and (min-height:600px)').matches&&$('#planner').hidden&&![...document.querySelectorAll('.ov')].some(o=>!o.hidden)}
+function inScroller(el){for(;el&&el.id!=='home';el=el.parentElement)if(el.scrollHeight>el.clientHeight+2&&/auto|scroll/.test(getComputedStyle(el).overflowY))return true;return false}
+let upFrom=null,holdTimer=null,holdAt=null;
+$('#home').addEventListener('touchstart',e=>{const t=e.touches[0];upFrom=e.touches.length===1&&homeIsFree()&&t.clientY<innerHeight-30&&!inScroller(e.target)?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+$('#home').addEventListener('touchcancel',()=>{upFrom=null});
+$('#home').addEventListener('touchend',e=>{
+  if(!upFrom)return;const t=e.changedTouches[0],up=upFrom.y-t.clientY,side=Math.abs(t.clientX-upFrom.x),ms=Date.now()-upFrom.at;upFrom=null;
+  if(up>110&&up>2*side&&ms<1000&&homeIsFree()){e.preventDefault();askPin()} // preventDefault: stryget må ikke også trykke på det, det startede på
+},{passive:false});
+function holdStop(){clearTimeout(holdTimer);holdTimer=null}
+$('#wClock').addEventListener('pointerdown',e=>{holdStop();if(!homeIsFree())return;holdAt={x:e.clientX,y:e.clientY};holdTimer=setTimeout(()=>{if(homeIsFree()){upFrom=null;askPin()}},1500)});
+$('#wClock').addEventListener('pointermove',e=>{if(holdTimer&&Math.hypot(e.clientX-holdAt.x,e.clientY-holdAt.y)>12)holdStop()});
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('#wClock').addEventListener(ev,holdStop);
+
 /* ================= Hændelser ================= */
 document.addEventListener('click',async e=>{
   if(editMode&&$('#planner').hidden){
@@ -1279,7 +1294,7 @@ document.addEventListener('click',async e=>{
     case 'closeOv':closeOv();break;
     case 'alarmDone':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(alarmTask&&alarmTask.id!=='test')S.done[k][alarmTask.id]=Date.now();save();closeAlarm();renderTodo();break}
     case 'alarmSnooze':if(alarmTask&&alarmTask.id!=='test'){const sk=dkey(new Date())+alarmTask.id;S.snoozeN=S.snoozeN||{};for(const k in S.snoozeN)if(k.slice(0,10)<dkey(new Date()))delete S.snoozeN[k];S.snoozeN[sk]=(S.snoozeN[sk]||0)+1;S.snooze[alarmTask.id]=Date.now()+10*60000;save()}closeAlarm();break;
-    case 'askPin':$('#pinInput').value='';$('#pinErr').textContent='';showOv('#ovPin');setTimeout(()=>$('#pinInput').focus(),50);break;
+    case 'askPin':askPin();break;
     case 'checkPin':if($('#pinInput').value===S.settings.pin){closeOv();enterEdit()}else $('#pinErr').textContent='Forkert kode';break;
     case 'closePlanner':if($('#planner').classList.contains('sheetmode'))closeSheet();else closePlanner();break;
     case 'eopen':if(editMode)openSheet(b.dataset.tab,null);break;
