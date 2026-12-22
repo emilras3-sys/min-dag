@@ -583,6 +583,59 @@ async function pDel(id){delete memPhotos[id];try{const d=await db();await new Pr
 function squareImage(file,size=600){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const m=Math.min(img.width,img.height),sx=(img.width-m)/2,sy=Math.max(0,(img.height-m)*0.35);const c=document.createElement('canvas');c.width=c.height=Math.min(size,m);c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Billedet kunne ikke læses'))};img.src=url})}
 function resizeImage(file,max=1600){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.82))};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Billedet kunne ikke læses'))};img.src=url})}
 
+/* ================= Billeder hjemmefra =================
+   Familien lægger billeder i et privat GitHub-lager fra pc.html. iPaden henter dem med en nøgle, der kun kan læse.
+   Nøglen ligger for sig selv, så den ikke kommer med i sikkerhedskopien. Billederne gemmes på iPaden og virker uden net. */
+const NET_KEY='mindag-fotonoegle',NET_REPO='https://api.github.com/repos/'+(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'emilras3-sys')+'/min-dag-billeder';
+function netKey(){try{return localStorage.getItem(NET_KEY)||''}catch(e){return ''}}
+async function netGet(path,key){
+  const r=await fetch(NET_REPO+path,{cache:'no-store',headers:{Authorization:'Bearer '+key,Accept:path?'application/vnd.github.raw+json':'application/vnd.github+json'}});
+  if(!r.ok){const e=new Error('GitHub svarede '+r.status);e.status=r.status;throw e}
+  return r;
+}
+function blobToData(b){return new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=()=>rej(f.error);f.readAsDataURL(b)})}
+async function pKeys(){try{const d=await db();return new Set(await new Promise((res,rej)=>{const r=d.transaction('p').objectStore('p').getAllKeys();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}catch(e){return new Set(Object.keys(memPhotos))}}
+let netBusy=false,netError='';
+async function syncPhotos(){
+  const key=netKey();if(!key||netBusy)return;netBusy=true;
+  try{
+    let list;
+    try{list=await(await netGet('/contents/liste.json',key)).json()}
+    catch(e){if(e.status!==404)throw e;await netGet('',key);netError='';S.netAt=Date.now();save();return} // lageret findes, men er tomt endnu
+    if(!list||!Array.isArray(list.photos))throw new Error('Listen kunne ikke læses');
+    const want=list.photos.filter(p=>p&&/^net_[a-z0-9]+$/.test(p.id)),gone=S.netHidden||[];
+    const have=await pKeys();let failed=null;
+    for(const w of want){
+      if(gone.includes(w.id))continue;
+      if(!have.has(w.id)&&!memPhotos[w.id]){
+        try{const b=await(await netGet('/contents/billeder/'+w.id+'.jpg',key)).blob();const d=await blobToData(new Blob([b],{type:'image/jpeg'}));if(netKey()!==key)return;await pPut(w.id,d)}catch(e){failed=e;continue}
+      }
+      let p=S.photos.find(x=>x.id===w.id);
+      if(!p){if((S.netHidden||[]).includes(w.id))continue;p={id:w.id,net:1};S.photos.push(p)}
+      if(p.rev!==w.rev){Object.assign(p,{rev:w.rev,year:String(w.year||''),place:String(w.place||''),caption:String(w.caption||'')});if(p.id===dayPhotoId)dayPhotoId=null}
+      save();
+    }
+    // Kun billeder, der kom hjemmefra, kan forsvinde igen. Billeder tilføjet på iPaden røres aldrig.
+    const ids=new Set(want.map(w=>w.id));
+    for(const p of S.photos.filter(p=>p.net&&!ids.has(p.id))){S.photos=S.photos.filter(x=>x!==p);await pDel(p.id)}
+    S.photoPick=list.today||null;
+    if(failed)throw failed;
+    netError='';S.netAt=Date.now();
+  }catch(e){netError=e.status===401?'Nøglen virker ikke længere. Lav en ny på pc-siden.':(e.status===403||e.status===404)?'Nøglen har ikke adgang til billedlageret.':'Kunne ikke hente billeder. Appen prøver selv igen.'}
+  finally{netBusy=false;save();renderPhoto()}
+}
+async function netConnect(){
+  const key=(($('#netKey')||{}).value||'').trim();if(!key){toast('Sæt nøglen ind først');return}
+  try{await netGet('',key)}catch(e){alert(e.status?'Nøglen passer ikke til billedlageret. Kopiér den igen, og prøv en gang til.':'Der er ikke forbindelse til internettet lige nu.');return}
+  try{localStorage.setItem(NET_KEY,key)}catch(e){alert('Nøglen kunne ikke gemmes på iPaden.');return}
+  toast('Henter billeder…');await syncPhotos();renderPlanner();toast(netError||'Billeder hjemmefra er slået til');
+}
+function netSettings(){
+  if(!netKey())return `<h2>Billeder hjemmefra</h2><div class="pform"><p style="margin-top:0">Så kan familien lægge billeder på iPaden fra en computer. Billederne ligger i et privat lager, som kun åbner med en nøgle. Sæt iPad-nøglen ind her én gang.</p><div class="row"><label>iPad-nøgle<input id="netKey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label><button type="button" class="pbtn primary" data-act="netConnect">Slå til</button></div></div>`;
+  const at=S.netAt?new Date(S.netAt).toLocaleString('da-DK',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
+  return `<h2>Billeder hjemmefra</h2><div class="pform"><p class="${netError?'banner':''}" style="margin-top:0">${netError?'⚠︎ '+esc(netError):'✓ Slået til.'}${at?' Sidst hentet '+at+'.':''}</p><div class="row"><button type="button" class="pbtn primary" data-act="netSync">Hent nu</button><button type="button" class="pbtn" data-act="netOff">Slå fra</button></div></div>`;
+}
+
 /* ================= Regler for dage ================= */
 function tasksFor(d){const k=dkey(d),w=isoDow(d);return S.tasks.filter(t=>t.repeat==='daily'||(t.repeat==='weekdays'&&w<=5)||(t.repeat==='days'&&(t.days||[]).includes(w))||(t.repeat==='once'&&t.date===k)).sort(byTime)}
 function apptsAll(d){const k=dkey(d),w=isoDow(d);return S.appts.filter(a=>a.repeat==='weekly'?(k>=a.date&&isoDow(fromKey(a.date))===w&&!(a.skip||[]).includes(k)):a.date===k).sort(byTime)}
@@ -651,11 +704,18 @@ function renderClockShell(){
 }
 
 let dayPhotoId=null;
+function dayNo(){const t=new Date();return Math.floor(new Date(t.getFullYear(),t.getMonth(),t.getDate()).getTime()/864e5)}
+/* Dagens billede: først det familien har valgt til i dag, ellers skiftes der hver dag. Det holdes fast hele dagen, også når der kommer nye billeder. */
+function todaysPhoto(){
+  const P=S.photos,k=dkey(new Date());if(!P.length)return null;
+  const pick=S.photoPick&&S.photoPick.date===k&&P.find(p=>p.id===S.photoPick.id);if(pick)return pick;
+  const kept=S.photoDay&&S.photoDay.date===k&&P.find(p=>p.id===S.photoDay.id);if(kept&&!kept.ex)return kept;
+  const p=P[dayNo()%P.length];S.photoDay={date:k,id:p.id};save();return p;
+}
 async function renderPhoto(){
   const el=$('#wPhoto');const P=S.photos;
   if(!P.length){el.innerHTML=`<div class="ph"><div><span class="ibub" style="width:84px;height:84px">${ic('camera')}</span><p>Her kommer dagens billede.</p><small>Tilføj familiebilleder under Planlæg → Billeder</small></div></div>`;return}
-  const n=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).getTime()/864e5);
-  const p=P[n%P.length];
+  const p=todaysPhoto();
   if(dayPhotoId===p.id&&el.querySelector('img'))return;
   dayPhotoId=p.id;
   const src=await pGet(p.id);
@@ -881,8 +941,7 @@ function openWeek(){
 let showIdx=0,showTimer=null;
 async function openShow(){
   if(!S.photos.length)return;
-  const n=Math.floor(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).getTime()/864e5);
-  showIdx=n%S.photos.length;showOv('#ovShow');autoClose(5*60000);await showAt(0);
+  showIdx=S.photos.indexOf(todaysPhoto());showOv('#ovShow');autoClose(5*60000);await showAt(0);
   clearInterval(showTimer);
 }
 async function showAt(step){
@@ -1064,8 +1123,9 @@ function pSettings(){
   <div class="row"><button class="primary" type="submit">💾 Gem</button><button type="button" data-act="testAlarm">🔔 Prøv en alarm</button></div></form>
   <h2>Layout</h2><div class="pform"><p style="margin-top:0">Kortene kan flyttes og farves i redigering: tryk på <b>✥ Flyt</b> og træk kortet, eller tryk på <b>🎨</b> for at skifte farve.</p><button type="button" class="pbtn" data-act="resetLayout">Nulstil layout og farver</button></div>
   <h2>Eksempler</h2><div class="pform"><p style="margin-top:0">Eksemplerne viser, hvordan forsiden ser ud med medicin, opgaver, aftaler og Kirstens planer. De er markeret, så de kan fjernes igen med ét tryk. Jeres egne ting bliver liggende.</p><div class="row"><button type="button" class="pbtn primary" data-act="loadExamples">Indlæs eksempler</button><button type="button" class="pbtn" data-act="clearExamples">Fjern alle eksempler</button></div></div>
+  ${netSettings()}
   <h2>Sikkerhedskopi</h2><div class="pform"><p class="${backupDue()?'banner':''}" style="margin-top:0">${backupDue()?'⚠︎ ':'✓ '}${backupStatus()}</p>
-  <p>Alt gemmes kun på denne iPad. Hvis ikonet slettes fra hjemmeskærmen, eller iPaden går i stykker, forsvinder planer og billeder. Tag derfor en sikkerhedskopi <b>en gang om måneden</b> og gem den i <b>iCloud Drive</b>, eller send den til Emil. Samme fil kan bruges til at flytte alt til en ny iPad (tryk "Hent sikkerhedskopi" og vælg filen).</p>
+  <p>Planer og billeder, der er lagt ind her, gemmes kun på denne iPad. Hvis ikonet slettes fra hjemmeskærmen, eller iPaden går i stykker, forsvinder planer og billeder. Tag derfor en sikkerhedskopi <b>en gang om måneden</b> og gem den i <b>iCloud Drive</b>, eller send den til Emil. Samme fil kan bruges til at flytte alt til en ny iPad (tryk "Hent sikkerhedskopi" og vælg filen).</p>
   <div class="row"><button type="button" class="pbtn primary" data-act="export">⬇︎ Tag sikkerhedskopi</button><label class="pbtn" style="flex:0 0 auto;display:inline-block;cursor:pointer;font-size:18px">⬆︎ Hent sikkerhedskopi<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
   <div id="bkStep"></div>
   ${persisted===false?'<p class="meta">iPaden har ikke givet appen beskyttet lager. Så er det ekstra vigtigt med sikkerhedskopi.</p>':''}
@@ -1177,8 +1237,11 @@ document.addEventListener('click',async e=>{
     case 'del':{
       const list={tasks:'tasks',appts:'appts',mom:'appts',special:'special',photos:'photos',people:'people'}[tab];
       const item=S[list].find(x=>x.id===id);if(!item||!confirm('Slet "'+(item.title||item.name||item.what||item.caption||'billedet')+'"?'))return;
-      if(list==='photos')await pDel(id);if(list==='people'&&item.photo)await pDel(item.photo);
+      if(list==='photos'){if(item.net)(S.netHidden=S.netHidden||[]).push(id);await pDel(id)}if(list==='people'&&item.photo)await pDel(item.photo);
       S[list]=S[list].filter(x=>x.id!==id);save();dayPhotoId=null;if(editing&&editing.id===id){editing=null;if($('#planner').classList.contains('sheetmode')){closeSheet();toast('Slettet');break}}renderPlanner();break}
+    case 'netConnect':await netConnect();break;
+    case 'netSync':toast('Henter billeder…');await syncPhotos();renderPlanner();toast(netError||'Billederne er opdateret');break;
+    case 'netOff':if(confirm('Slå billeder hjemmefra fra? Billeder, der allerede er hentet, bliver på iPaden.')){try{localStorage.removeItem(NET_KEY)}catch(e){}netError='';renderPlanner()}break;
     case 'photoUp':{const i=S.photos.findIndex(x=>x.id===id);if(i>0){[S.photos[i-1],S.photos[i]]=[S.photos[i],S.photos[i-1]];save();renderPlanner()}break}
     case 'skipNext':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=(a.skip||[]).filter(k=>k>=dkey(new Date()));a.skip.push(dkey(nextWeekly(a)));save();renderPlanner();toast('Aflyst én gang')}break}
     case 'unskip':{const a=S.appts.find(x=>x.id===id);if(a){a.skip=[];save();renderPlanner()}break}
@@ -1194,13 +1257,13 @@ document.addEventListener('click',async e=>{
     case 'testAlarm':unlockAudio();showAlarm({id:'test',icon:'🔔',title:'Dette er en prøve-alarm'});break;
     case 'export':exportData();break;
     case 'shareBackup':shareBackup();break;
-    case 'reset':if(confirm('Er du sikker? Alt slettes (billeder også).')&&confirm('Helt sikker?')){for(const p of S.photos)await pDel(p.id);for(const p of S.people)if(p.photo)await pDel(p.photo);S=defaults();save();renderPlanner();toast('Nulstillet')}break;
+    case 'reset':if(confirm('Er du sikker? Alt slettes (billeder også).')&&confirm('Helt sikker?')){try{localStorage.removeItem(NET_KEY)}catch(e){}for(const p of S.photos)await pDel(p.id);for(const p of S.people)if(p.photo)await pDel(p.photo);S=defaults();save();renderPlanner();toast('Nulstillet')}break;
   }
 });
 document.addEventListener('pointerdown',()=>{if(!actx||actx.state!=='running')unlockAudio()},true);
 let plannerActive=Date.now();['click','input','keydown'].forEach(ev=>document.addEventListener(ev,()=>plannerActive=Date.now(),true));
 setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>10*60000)closePlanner();if(editMode&&Date.now()-plannerActive>5*60000)exitEdit()},30000);
-window.addEventListener('online',()=>fetchWeather(true));
+window.addEventListener('online',()=>{fetchWeather(true);syncPhotos()});
 document.addEventListener('submit',e=>{e.preventDefault();submitForm(e.target)});
 document.addEventListener('change',e=>{
   const t=e.target,act=t.dataset.act;
@@ -1211,13 +1274,14 @@ document.addEventListener('change',e=>{
   else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p[t.dataset.f||'caption']=t.value.trim();save();dayPhotoId=null;toast('Gemt')}}
 });
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=checkPin]').click()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms();syncPhotos()}});
 
 /* ================= Start ================= */
 $('#startGreet').textContent=`${greeting(new Date().getHours())} ${S.settings.name}`;
 if(!S.created)S.created=Date.now();
 applyLayout();save();renderAll();fetchWeather();
 setInterval(()=>fetchWeather(),10*60000);
+syncPhotos();setInterval(syncPhotos,10*60000);
 /* Bed iPaden om at passe på data, så de ikke ryddes ved pladsmangel */
 let persisted=null;
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(ok=>ok||navigator.storage.persist()).then(ok=>{persisted=!!ok}).catch(()=>{})}
