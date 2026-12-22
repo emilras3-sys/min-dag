@@ -401,6 +401,13 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 .toast{animation:toastIn .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* Dagens billede (Emil 22/12): sted og år som et lille mærke nederst til venstre, ikke en bjælke hen over billedet. */
+#wPhoto .cap{right:auto;max-width:calc(100% - 28px);border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ovShow #showCap{max-height:26vh;overflow:auto}#showCap span{white-space:pre-line}#ovShow [hidden]{display:none!important}
+#showForm{flex:none;width:min(760px,calc(100% - 40px));margin:12px 0;display:flex;flex-direction:column;gap:12px}#showForm .prow{gap:12px}#showForm label{display:block;font-size:17px;font-weight:600}
+#showForm>label{flex:none}#showForm textarea{min-height:96px;display:block}
+#ovShow.writing .snav,#ovShow.writing .sbar,#ovShow.writing .scap{display:none}#ovShow.writing img{margin-bottom:20px}
+
 /* Planlæg (Emil 22/12): på iPad et lille tandhjul i hjørnet af ur-kortet, så rækken nederst ikke tager plads. Rækken bruges kun til bjælken under redigering. */
 .cgear{display:none}
 @media (min-width:760px) and (min-height:600px){
@@ -449,11 +456,12 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 <div class="ov" id="ovAlarm" hidden><div class="sheet" id="alarmBody"></div></div>
 <div class="ov" id="ovShow" hidden>
   <div class="scap" id="showTop"></div>
+  <form class="pform" id="showForm" hidden></form>
   <img id="showImg" alt="">
   <button class="snav sprev" data-act="showPrev" aria-label="Forrige billede"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="snav snext" data-act="showNext" aria-label="Næste billede"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <div class="scap" id="showCap"></div>
-  <div class="sbar"><button class="sclose" data-act="closeOv">✕ Luk</button></div>
+  <div class="sbar"><button id="showEditBtn" data-act="showEdit" hidden></button><button class="sclose" data-act="closeOv">✕ Luk</button></div>
 </div>
 <div class="ov" id="ovSheet" hidden><div class="sheet" id="sheetBody"></div></div>
 <div class="ov" id="ovPin" hidden><div class="sheet" style="max-width:520px">
@@ -540,7 +548,9 @@ function exampleData(){
   };
 }
 
-function photoText(p){const head=[p.place,p.year].filter(Boolean).map(esc).join(', ');return (head?`<b>${head}</b>`:'')+(head&&p.caption?'<br>':'')+(p.caption?`<span>${esc(p.caption)}</span>`:'')}
+/* Tekst rettet på iPaden. For billeder hjemmefra huskes det, hvilke felter der er rettet her, så næste hentning ikke skriver over dem. Tømmes et felt, må teksten hjemmefra komme igen. */
+function setPhotoText(p,f,v){v=v.trim();if((p[f]||'')===v)return;p[f]=v;if(p.net){p.own=p.own||{};if(v)p.own[f]=1;else delete p.own[f]}save();if(p.id===dayPhotoId)dayPhotoId=null}
+function photoText(p){const head=[p.place,p.year].filter(Boolean).map(esc).join(', ');return (head?`<b>${head}</b>`:'')+(p.caption?`<span>${esc(p.caption)}</span>`:'')}
 function exampleImage(){
   const c=document.createElement('canvas');c.width=1200;c.height=800;const x=c.getContext('2d');
   let g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'#7fb4dc');g.addColorStop(1,'#f6dcb4');x.fillStyle=g;x.fillRect(0,0,1200,440);
@@ -642,7 +652,7 @@ async function syncPhotos(){
       }
       let p=S.photos.find(x=>x.id===w.id);
       if(!p){if((S.netHidden||[]).includes(w.id))continue;p={id:w.id,net:1};S.photos.push(p)}
-      if(p.rev!==w.rev){Object.assign(p,{rev:w.rev,year:String(w.year||''),place:String(w.place||''),caption:String(w.caption||'')});if(p.id===dayPhotoId)dayPhotoId=null}
+      if(p.rev!==w.rev){p.rev=w.rev;for(const f of ['year','place','caption'])if(!(p.own&&p.own[f]))p[f]=String(w[f]||'');if(p.id===dayPhotoId)dayPhotoId=null}
       save();
     }
     // Kun billeder, der kom hjemmefra, kan forsvinde igen. Billeder tilføjet på iPaden røres aldrig.
@@ -939,7 +949,7 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 function showOv(id){for(const o of document.querySelectorAll('.ov'))if(o.id!=='ovStart'&&o.id!=='ovAlarm')o.hidden=true;$(id).classList.remove('leaving');$(id).hidden=false}
 function animHide(el,cb){if(!el||el.hidden){cb&&cb();return}if(reduceMotion()){el.hidden=true;cb&&cb();return}el.classList.add('leaving');setTimeout(()=>{if(!el.classList.contains('leaving'))return;el.classList.remove('leaving');el.hidden=true;cb&&cb()},230)}
 function reduceMotion(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches}
-function closeOv(){clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])animHide($(id))}
+function closeOv(){closeShowForm();clearTimeout(ovTimer);for(const id of ['#ovShow','#ovSheet','#ovPin'])animHide($(id))}
 let ovTimer=null;function autoClose(ms){clearTimeout(ovTimer);ovTimer=setTimeout(closeOv,ms)}
 function sheet(html){$('#sheetBody').innerHTML=html+'<button class="closebtn" data-act="closeOv">◀ Tilbage</button>';showOv('#ovSheet');$('#sheetBody').scrollTop=0;autoClose(90000)}
 function morningCheck(){
@@ -972,21 +982,39 @@ function openWeek(){
 let showId=null;
 async function openShow(){
   const p=todaysPhoto();if(!p)return;
-  showId=p.id;await showAt(0);showOv('#ovShow');autoClose(5*60000);
+  closeShowForm();showId=p.id;await showAt(0);showOv('#ovShow');autoClose(5*60000);
 }
 async function showAt(step){
   const P=S.photos,L=P.length;if(!L)return;
   const i=P.findIndex(x=>x.id===showId),today=todaysPhoto(),p=i<0?today:P[(i+step+L)%L];showId=p.id;
   const src=(await pGet(p.id))||'';if(showId!==p.id)return; // der er trykket videre imens
   $('#ovShow').classList.toggle('multi',L>1);
-  $('#showImg').src=src;$('#showCap').innerHTML=photoText(p);$('#showTop').textContent=p.id===today.id?'Dagens billede':'';
+  $('#showImg').src=src;$('#showCap').innerHTML=photoText(p);$('#showTop').textContent=p.id===today.id?'Dagens billede':'';showButtons();
 }
+/* Beskrivelsen kan altid tilføjes og rettes, også uden kode (Emils ønske). Felterne står øverst, så tastaturet ikke dækker dem. */
+function shownPhoto(){return S.photos.find(x=>x.id===showId)}
+function showButtons(){const p=shownPhoto(),b=$('#showEditBtn');b.hidden=!p;if(p)b.textContent=p.caption?'✏️ Ret beskrivelse':'+ Tilføj beskrivelse'}
+function closeShowForm(){$('#showForm').hidden=true;$('#showForm').innerHTML='';$('#ovShow').classList.remove('writing')}
+function openShowForm(){
+  const p=shownPhoto();if(!p)return;
+  $('#showForm').dataset.id=p.id;
+  $('#showForm').innerHTML=`<label>Beskrivelse<textarea name="caption" placeholder="Hvad skete der? Fx Sommerferie med hele familien. Emil var 6 år.">${esc(p.caption||'')}</textarea></label>
+   <div class="prow"><label style="flex:0 0 150px">År<input name="year" value="${esc(p.year||'')}" placeholder="Fx 1992" inputmode="numeric"></label><label style="flex:1">Sted<input name="place" value="${esc(p.place||'')}" placeholder="Fx Skagen"></label></div>
+   <div class="prow"><button type="submit" class="pbtn primary">Gem</button><button type="button" class="pbtn" data-act="showEditCancel">Annuller</button></div>`;
+  $('#showForm').hidden=false;$('#ovShow').classList.add('writing');autoClose(5*60000);$('#showForm').elements.caption.focus();
+}
+async function saveShowForm(){
+  const F=$('#showForm'),p=S.photos.find(x=>x.id===F.dataset.id);
+  if(p)for(const f of ['caption','year','place']){const el=F.elements[f];if(el.value!==el.defaultValue)setPhotoText(p,f,el.value)}
+  closeShowForm();await showAt(0);renderPhoto();if(p)toast('Gemt');
+}
+$('#showForm').addEventListener('input',()=>autoClose(5*60000));
 function flipShow(step){autoClose(5*60000);showAt(step)}
 let swipeFrom=null;
 $('#ovShow').addEventListener('touchstart',e=>{const t=e.touches[0];swipeFrom=e.touches.length===1?{x:t.clientX,y:t.clientY}:null},{passive:true});
 $('#ovShow').addEventListener('touchend',e=>{
   if(!swipeFrom)return;const t=e.changedTouches[0],dx=t.clientX-swipeFrom.x,dy=t.clientY-swipeFrom.y;swipeFrom=null;
-  if(S.photos.length>1&&Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))flipShow(dx<0?1:-1);
+  if(S.photos.length>1&&$('#showForm').hidden&&Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))flipShow(dx<0?1:-1);
 },{passive:true});
 
 /* ================= Alarm, lyd og tale ================= */
@@ -1263,6 +1291,8 @@ document.addEventListener('click',async e=>{
     case 'openShow':openShow();break;
     case 'showPrev':flipShow(-1);break;
     case 'showNext':flipShow(1);break;
+    case 'showEdit':openShowForm();break;
+    case 'showEditCancel':closeShowForm();break;
     case 'closeOv':closeOv();break;
     case 'alarmDone':{const k=dkey(new Date());S.done[k]=S.done[k]||{};if(alarmTask&&alarmTask.id!=='test')S.done[k][alarmTask.id]=Date.now();save();closeAlarm();renderTodo();break}
     case 'alarmSnooze':if(alarmTask&&alarmTask.id!=='test'){const sk=dkey(new Date())+alarmTask.id;S.snoozeN=S.snoozeN||{};for(const k in S.snoozeN)if(k.slice(0,10)<dkey(new Date()))delete S.snoozeN[k];S.snoozeN[sk]=(S.snoozeN[sk]||0)+1;S.snooze[alarmTask.id]=Date.now()+10*60000;save()}closeAlarm();break;
@@ -1306,14 +1336,14 @@ setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>1
 /* Redigering låser selv: efter 2 min uden tryk på forsiden, 5 min hvis et vindue er åbent, og med det samme når appen forlades fra forsiden. Et åbent vindue bliver, for Fotos og kamera kan også skjule appen. */
 function lockIfIdle(){if(editMode&&Date.now()-plannerActive>($('#planner').hidden?2:5)*60000)exitEdit()}
 window.addEventListener('online',()=>{fetchWeather(true);syncPhotos()});
-document.addEventListener('submit',e=>{e.preventDefault();submitForm(e.target)});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='showForm')saveShowForm();else submitForm(e.target)});
 document.addEventListener('change',e=>{
   const t=e.target,act=t.dataset.act;
   if(act==='repeatChange')t.form.dataset.repeat=t.value;
   else if(act==='addPhotos'&&t.files.length)addPhotos([...t.files]);
   else if(act==='ppPick'&&t.files[0]){const other=t.name==='photoCam'?'photoLib':'photoCam';const o=t.form&&t.form.elements[other];if(o)o.value='';squareImage(t.files[0],300).then(d=>{const im=$('#ppPrev');im.src=d;im.hidden=false;$('#ppNone').hidden=true;$('#ppMsg').textContent='Nyt billede valgt. Tryk Gem.'}).catch(e=>toast(e.message))}
   else if(act==='import'&&t.files[0])importData(t.files[0]);
-  else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p[t.dataset.f||'caption']=t.value.trim();save();dayPhotoId=null;toast('Gemt')}}
+  else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){setPhotoText(p,t.dataset.f||'caption',t.value);toast('Gemt')}}
 });
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=checkPin]').click()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(editMode&&$('#planner').hidden)exitEdit()}else lockIfIdle();if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms();syncPhotos()}});
