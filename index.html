@@ -401,6 +401,17 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 .toast{animation:toastIn .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* Planlæg (Emil 22/12): på iPad et lille tandhjul i hjørnet af ur-kortet, så rækken nederst ikke tager plads. Rækken bruges kun til bjælken under redigering. */
+.cgear{display:none}
+@media (min-width:760px) and (min-height:600px){
+ #wClock{position:relative}
+ body:not(.editmode) .cgear{display:grid;place-items:center;position:absolute;top:6px;right:6px;width:48px;height:48px;border:0;border-radius:50%;padding:0;background:transparent;color:var(--muted);z-index:2}
+ .cgear .ic{width:24px;height:24px}
+ body.editmode .col{overflow-y:auto}
+ body:not(.editmode) .planrow{display:none!important}
+ body:not(.editmode) .grid{height:100vh;height:100dvh;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+}
+
 /* Ring og FaceTime (Emil 22/12): mindre tekst, og FaceTime får den ekstra bredde, ordet kræver, så intet går ud over kanten. */
 @media (min-width:760px) and (min-height:600px){
  .person .pa a{flex:1 1 auto;font-size:14px;gap:5px;padding:0 8px;white-space:nowrap}
@@ -718,7 +729,7 @@ function renderNext(){
   const x=items[0];el.hidden=!x;if(x)el.textContent=`${whenWords(x.time)}: ${x.text}`;
 }
 function renderClockShell(){
-  $('#wClock').innerHTML=`<div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div><div id="wWx"></div>`;
+  $('#wClock').innerHTML=`<button class="cgear" data-act="askPin" aria-label="Planlæg">${ic('gear')}</button><div class="main"><div class="greet" id="cGreet"></div><div class="time" id="cTime"></div><div class="date" id="cDate"></div><div class="part" id="cPart"></div><div class="nownext" id="cNext" hidden></div></div><div id="wWx"></div>`;
   lastMinute='';
 }
 
