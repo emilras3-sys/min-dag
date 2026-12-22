@@ -1281,7 +1281,9 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('pointerdown',()=>{if(!actx||actx.state!=='running')unlockAudio()},true);
 let plannerActive=Date.now();['click','input','keydown'].forEach(ev=>document.addEventListener(ev,()=>plannerActive=Date.now(),true));
-setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>10*60000)closePlanner();if(editMode&&Date.now()-plannerActive>5*60000)exitEdit()},30000);
+setInterval(()=>{if(!$('#planner').hidden&&!editMode&&Date.now()-plannerActive>10*60000)closePlanner();lockIfIdle()},10000);
+/* Redigering låser selv: efter 2 min uden tryk på forsiden, 5 min hvis et vindue er åbent, og med det samme når appen forlades fra forsiden. Et åbent vindue bliver, for Fotos og kamera kan også skjule appen. */
+function lockIfIdle(){if(editMode&&Date.now()-plannerActive>($('#planner').hidden?2:5)*60000)exitEdit()}
 window.addEventListener('online',()=>{fetchWeather(true);syncPhotos()});
 document.addEventListener('submit',e=>{e.preventDefault();submitForm(e.target)});
 document.addEventListener('change',e=>{
@@ -1293,7 +1295,7 @@ document.addEventListener('change',e=>{
   else if(act==='pfield'||act==='caption'){const p=S.photos.find(x=>x.id===t.dataset.id);if(p){p[t.dataset.f||'caption']=t.value.trim();save();dayPhotoId=null;toast('Gemt')}}
 });
 $('#pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('[data-act=checkPin]').click()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms();syncPhotos()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(editMode&&$('#planner').hidden)exitEdit()}else lockIfIdle();if(document.visibilityState==='visible'){keepAwake();renderAll();checkAlarms();syncPhotos()}});
 
 /* ================= Start ================= */
 $('#startGreet').textContent=`${greeting(new Date().getHours())} ${S.settings.name}`;
