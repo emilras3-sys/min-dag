@@ -401,6 +401,16 @@ body.editmode .ebox{animation:fadeIn .3s var(--ease)}
 .toast{animation:toastIn .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* Ring og FaceTime (Emil 22/12): mindre tekst, og FaceTime får den ekstra bredde, ordet kræver, så intet går ud over kanten. */
+@media (min-width:760px) and (min-height:600px){
+ .person .pa a{flex:1 1 auto;font-size:14px;gap:5px;padding:0 8px;white-space:nowrap}
+ .person .pa a .ic{width:17px;height:17px;flex:none}
+ .person .pa{gap:6px;container-type:inline-size}
+}
+/* Fire eller flere personer: ikonerne viger, så ordene kan være der. */
+@media (orientation:landscape){@container (max-width:190px){.person .pa a .ic{display:none}}}
+@container (max-width:70px){.person .pa a .ic{display:none}}
+
 .ppick{width:96px;height:96px;border-radius:50%;overflow:hidden;background:#fff;display:grid;place-items:center;flex:none;border:2px solid #d6d3ca}
 .ppick img{width:100%;height:100%;object-fit:cover}.ppick .ic{width:44px;height:44px;color:#4b4943}
 </style>
